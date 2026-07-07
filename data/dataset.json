@@ -1,0 +1,107 @@
+[
+  {
+    "id": 1,
+    "question": "What is photosynthesis?",
+    "model_answer": "Photosynthesis is the biological process by which green plants, algae, and some bacteria convert light energy (usually from the sun) into chemical energy stored as glucose. The process occurs in chloroplasts and uses carbon dioxide and water as raw materials, releasing oxygen as a byproduct. The overall equation is: 6CO2 + 6H2O + light energy → C6H12O6 + 6O2.",
+    "student_answer": "Photosynthesis is how plants make food using sunlight. Plants use sunlight, water and CO2 to produce glucose and release oxygen.",
+    "score": 6.5
+  },
+  {
+    "id": 2,
+    "question": "What is photosynthesis?",
+    "model_answer": "Photosynthesis is the biological process by which green plants, algae, and some bacteria convert light energy (usually from the sun) into chemical energy stored as glucose. The process occurs in chloroplasts and uses carbon dioxide and water as raw materials, releasing oxygen as a byproduct. The overall equation is: 6CO2 + 6H2O + light energy → C6H12O6 + 6O2.",
+    "student_answer": "Photosynthesis is the process by which plants convert sunlight into food. It happens in chloroplasts, uses CO2 and water, produces glucose and oxygen. The chemical equation involves 6 molecules of CO2 and 6 molecules of water reacting with light energy to produce glucose and oxygen.",
+    "score": 9.0
+  },
+  {
+    "id": 3,
+    "question": "Explain Newton's Second Law of Motion.",
+    "model_answer": "Newton's Second Law of Motion states that the acceleration of an object is directly proportional to the net force acting on it and inversely proportional to its mass. Mathematically: F = ma, where F is net force (in Newtons), m is mass (in kilograms), and a is acceleration (in m/s²). This means that a larger force produces greater acceleration, while a larger mass reduces acceleration for the same force.",
+    "student_answer": "Newton's second law says force equals mass times acceleration (F=ma). If you push harder, things accelerate more.",
+    "score": 5.5
+  },
+  {
+    "id": 4,
+    "question": "Explain Newton's Second Law of Motion.",
+    "model_answer": "Newton's Second Law of Motion states that the acceleration of an object is directly proportional to the net force acting on it and inversely proportional to its mass. Mathematically: F = ma, where F is net force (in Newtons), m is mass (in kilograms), and a is acceleration (in m/s²). This means that a larger force produces greater acceleration, while a larger mass reduces acceleration for the same force.",
+    "student_answer": "Newton's Second Law states that force equals mass multiplied by acceleration, expressed as F=ma. The acceleration is directly proportional to the net force and inversely proportional to the mass. So if force doubles, acceleration doubles, but if mass doubles, acceleration halves.",
+    "score": 8.5
+  },
+  {
+    "id": 5,
+    "question": "What is the difference between RAM and ROM?",
+    "model_answer": "RAM (Random Access Memory) is volatile memory that temporarily stores data currently being used by the CPU. It loses its content when power is off. ROM (Read-Only Memory) is non-volatile memory that permanently stores data and instructions, such as firmware. ROM retains its content without power. RAM is faster and writable; ROM is slower and read-only in most implementations.",
+    "student_answer": "RAM is temporary memory used while the computer is on, and it gets erased when you turn off the computer. ROM is permanent memory that stores basic instructions for booting the computer. RAM is writable but volatile, ROM is non-volatile.",
+    "score": 7.5
+  },
+  {
+    "id": 6,
+    "question": "Define osmosis in biology.",
+    "model_answer": "Osmosis is the passive movement of water molecules through a selectively permeable membrane from a region of higher water potential (lower solute concentration) to a region of lower water potential (higher solute concentration). This process does not require energy and continues until equilibrium is reached. Osmosis is crucial for water balance in cells and organisms.",
+    "student_answer": "Osmosis is the movement of water through a membrane.",
+    "score": 2.5
+  },
+  {
+    "id": 7,
+    "question": "Define osmosis in biology.",
+    "model_answer": "Osmosis is the passive movement of water molecules through a selectively permeable membrane from a region of higher water potential (lower solute concentration) to a region of lower water potential (higher solute concentration). This process does not require energy and continues until equilibrium is reached. Osmosis is crucial for water balance in cells and organisms.",
+    "student_answer": "Osmosis is the passive movement of water molecules across a semi-permeable membrane from an area of high water concentration (low solute) to low water concentration (high solute). No energy is needed, and the process stops when equilibrium is reached. It plays a vital role in maintaining cell water balance.",
+    "score": 9.5
+  },
+  {
+    "id": 8,
+    "question": "What is machine learning?",
+    "model_answer": "Machine learning is a subset of artificial intelligence where systems learn and improve from experience without being explicitly programmed. It focuses on building algorithms that can access data and use it to learn for themselves. Types include supervised learning (labeled data), unsupervised learning (unlabeled data), and reinforcement learning (reward-based). Common applications include image recognition, natural language processing, and recommendation systems.",
+    "student_answer": "Machine learning is part of AI where computers learn from data. There's supervised learning with labeled data, unsupervised learning for finding patterns, and reinforcement learning using rewards.",
+    "score": 7.0
+  },
+  {
+    "id": 9,
+    "question": "Explain the concept of supply and demand.",
+    "model_answer": "Supply and demand is a fundamental economic model describing price determination in a market. Demand refers to the quantity of a good consumers are willing to buy at various prices; it typically decreases as price rises (law of demand). Supply refers to the quantity producers are willing to sell; it generally increases as price rises (law of supply). The equilibrium price and quantity are found where supply and demand curves intersect.",
+    "student_answer": "Supply and demand determines prices in the market. When demand is high and supply is low, prices go up. When supply is high and demand is low, prices fall. Equilibrium is where supply equals demand.",
+    "score": 6.0
+  },
+  {
+    "id": 10,
+    "question": "What is the greenhouse effect?",
+    "model_answer": "The greenhouse effect is a natural process where certain gases in Earth's atmosphere (greenhouse gases like CO2, methane, water vapor) trap heat from the sun, warming the planet. Solar radiation passes through the atmosphere, warms the Earth's surface, and the surface emits infrared radiation. Greenhouse gases absorb this radiation and re-emit it, keeping Earth warm enough to support life. Human activities have enhanced this effect, causing global warming.",
+    "student_answer": "The greenhouse effect is when gases like CO2 and methane trap heat in the Earth's atmosphere. Sunlight comes in, heats the Earth, and the heat can't escape because of these gases. This is natural but human activities are making it stronger, causing climate change.",
+    "score": 7.5
+  },
+  {
+    "id": 11,
+    "question": "Describe the structure of DNA.",
+    "model_answer": "DNA (Deoxyribonucleic acid) has a double helix structure consisting of two polynucleotide strands wound around each other. Each strand is made of nucleotides, which consist of a deoxyribose sugar, a phosphate group, and one of four nitrogenous bases: adenine (A), thymine (T), guanine (G), and cytosine (C). The two strands are connected by hydrogen bonds between complementary base pairs: A pairs with T, and G pairs with C. This structure was discovered by Watson and Crick in 1953.",
+    "student_answer": "DNA is a double helix made of two strands. Each strand contains nucleotides with sugar, phosphate, and bases. The bases are A, T, G, C and they pair up: A with T, and G with C. Watson and Crick discovered this.",
+    "score": 7.0
+  },
+  {
+    "id": 12,
+    "question": "What is the role of the mitochondria in a cell?",
+    "model_answer": "Mitochondria are membrane-bound organelles found in eukaryotic cells, often called the 'powerhouse of the cell'. Their primary function is to produce ATP (adenosine triphosphate) through cellular respiration, specifically via oxidative phosphorylation. They have a double membrane: the outer membrane and the inner membrane with cristae. Mitochondria also play roles in calcium signaling, apoptosis regulation, and heat production.",
+    "student_answer": "Mitochondria produce energy for the cell in the form of ATP. They are called the powerhouse of the cell and are involved in cellular respiration.",
+    "score": 5.0
+  },
+  {
+    "id": 13,
+    "question": "Explain the concept of recursion in programming.",
+    "model_answer": "Recursion is a programming technique where a function calls itself to solve a problem by breaking it into smaller subproblems of the same type. Every recursive function must have a base case (stopping condition) to prevent infinite loops, and a recursive case that moves toward the base case. Classic examples include factorial calculation and Fibonacci sequence. Recursion offers elegant solutions but may have higher memory overhead due to call stack usage.",
+    "student_answer": "Recursion is when a function calls itself. It needs a base case to stop. For example, factorial of n is n times factorial of n-1, with base case factorial(0)=1.",
+    "score": 6.5
+  },
+  {
+    "id": 14,
+    "question": "What is Ohm's Law?",
+    "model_answer": "Ohm's Law states that the current through a conductor between two points is directly proportional to the voltage across the two points, provided the temperature remains constant. Mathematically: V = IR, where V is voltage (volts), I is current (amperes), and R is resistance (ohms). It is fundamental in circuit analysis and electrical engineering.",
+    "student_answer": "Ohm's Law is V equals IR. Voltage is current times resistance.",
+    "score": 4.0
+  },
+  {
+    "id": 15,
+    "question": "What is Ohm's Law?",
+    "model_answer": "Ohm's Law states that the current through a conductor between two points is directly proportional to the voltage across the two points, provided the temperature remains constant. Mathematically: V = IR, where V is voltage (volts), I is current (amperes), and R is resistance (ohms). It is fundamental in circuit analysis and electrical engineering.",
+    "student_answer": "Ohm's Law states that current is directly proportional to voltage and inversely proportional to resistance at constant temperature. The formula is V=IR where V is in volts, I is in amperes and R is in ohms. It's foundational to electrical circuit design and analysis.",
+    "score": 9.0
+  }
+]
