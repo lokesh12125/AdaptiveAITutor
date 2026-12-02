@@ -7,6 +7,9 @@
 - The pre and post checks are short and written to be parallel. They have not been statistically validated.
 - Retrieval has only synthetic demonstration cases until real learners generate outcomes. With those it is reliable for about 12% of learner states, so it often has no effect.
 - The rule that a hint repeats at 0.8 similarity, and the 12-second rule for asking again quickly, are starting values. Neither has been tested with learners.
+- **The skill model has been checked only with simulated students.** Its settings are reasoned, not fitted. In simulation its predicted chance is close to the truth on a first try, and it ranks attempts better than topic BKT. But within 40 attempts it covers only 9–22% of the distance from its starting point to the true chance. See [learner-model-simulation.md](learner-model-simulation.md).
+- The skill model averages a problem's skills, so one weak skill that sinks a problem is underweighted: in simulation it is then optimistic by about 0.05 on a first try. It also treats skills as independent, while real skills are probably correlated. Estimates never drop with time away; only their range widens.
+- Skills are found from reference solutions, so a problem that can be solved several ways is tagged by one of them, until a teacher overrides it.
 
 **Models**
 
@@ -38,7 +41,7 @@
 - The profile shows the situation vector and the last similar-situation match as numbers and counts only. It never shows another learner's identity, code or answers, and a match is not evidence that a kind of help will work for this learner.
 - Imported questions get up to about 14 suggested tests (typical, smallest, boundary, negative, zero, all the same, duplicates, sorted, reverse sorted, different order, large), not 30, because an imported question has no reference solution: each suggested answer must come from the learner, and stays off until they enter it.
 - Built-in hints quote the learner's own loop, line, variables and failing example for 10 common logic and timeout issues. Other issues use general wording that names the failing example when there is one.
-- The development database also holds pooled outcomes from automated test and audit runs, which retrieval counts as live there. Use a fresh database for any study.
+- The development database also holds pooled outcomes from automated test and audit runs, which retrieval counts as live there. Test and audit accounts are real accounts, so they also calibrate problem difficulties there. Use a fresh database for any study.
 - Topic notes use text diagrams, not interactive visualisations. Time complexity, operators, dictionaries, sets and sorting are covered inside other topics rather than as topics of their own.
 - Learning modes change presentation and one default, as described in [dsda.md](dsda.md). They have not been evaluated with learners.
 - Asking the tutor is not a free conversation. With no model configured, a question is matched to a kind of answer by keywords, so an unusual question gets a general answer built from the evidence, and it may not address the exact wording. A configured model rewords answers, but only from the same evidence and inside the same limits. Each question stands alone, apart from the record of earlier help.

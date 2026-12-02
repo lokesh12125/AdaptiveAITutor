@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from .. import analytics
+from .. import analytics, skill_store
 from ..config import settings
 from ..db import get_db
 from ..errors import ApiError, not_found
@@ -22,8 +22,11 @@ from ..models import (
     Evaluation,
     Hint,
     InteractionRecord,
+    LearnerMisconception,
+    LearnerSkillState,
     Problem,
     Reflection,
+    SkillObservation,
     SurveyResponse,
     TopicState,
     Unit,
@@ -155,10 +158,12 @@ def submit_assessment(phase: str, payload: AssessmentSubmitIn, db: Session = Dep
     form = data[phase]
     score = 0
     per_unit: dict[str, list[bool]] = {}
+    answered: list[tuple[str, bool]] = []
     for question in form["questions"]:
         correct = payload.answers.get(question["id"]) == question["answer"]
         score += 1 if correct else 0
         per_unit.setdefault(question["unit"], []).append(correct)
+        answered.append((question["unit"], correct))
     db.add(AssessmentAttempt(user_id=user.id, phase=phase, score=score, max_score=len(form["questions"]), answers=payload.answers))
     if phase == "pre":
         # The placement check gives a starting estimate, with little weight, so coding evidence soon dominates.
@@ -166,6 +171,8 @@ def submit_assessment(phase: str, payload: AssessmentSubmitIn, db: Session = Dep
             if not db.get(TopicState, (user.id, unit_id)):
                 share = sum(results) / len(results)
                 db.add(TopicState(user_id=user.id, unit_id=unit_id, mastery=0.15 + 0.4 * share, evidence_weight=0.5, graded_attempts=0, solved_count=0, independent_solved=0, assisted_solved=0, version=0))
+        # The skill model also starts from these answers, counting a right answer for less because it may be a guess.
+        skill_store.apply_placement(db, user, answered)
     db.commit()
     return get_assessment(phase, db, user)
 
@@ -241,6 +248,12 @@ def export_my_data(db: Session = Depends(get_db), user: User = Depends(current_u
         "hints": [{"problem_id": h.problem_id, "level": h.level, "text": h.text, "outcome": h.outcome, "created_at": h.created_at} for h in hints],
         "reflections": [{"problem_id": r.problem_id, "prompt": r.prompt, "answer": r.answer, "status": r.status, "created_at": r.created_at} for r in reflections],
         "topic_estimates": [{"unit_id": s.unit_id, "mastery": s.mastery, "evidence": s.evidence_weight, "updated_at": s.updated_at} for s in states],
+        "skill_estimates": [{"skill": b.skill_id, "mean": b.mean, "sd": b.sd, "evidence": b.evidence, "observations": b.observations, "last_practiced": b.last_practiced_at}
+                            for b in db.scalars(select(LearnerSkillState).where(LearnerSkillState.user_id == user.id)).all()],
+        "skill_evidence": [{"skill": o.skill_id, "problem_id": o.problem_id, "outcome": o.outcome, "weight": o.weight, "reason": o.reason, "created_at": o.created_at}
+                           for o in db.scalars(select(SkillObservation).where(SkillObservation.user_id == user.id).order_by(SkillObservation.created_at)).all()],
+        "recurring_mistakes": [{"family": m.family, "occurrences": m.occurrences, "problems": m.problem_ids, "last_seen": m.last_seen_at}
+                               for m in db.scalars(select(LearnerMisconception).where(LearnerMisconception.user_id == user.id)).all()],
     }
 
 

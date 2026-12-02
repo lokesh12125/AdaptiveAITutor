@@ -135,6 +135,14 @@ def test_reliable_retrieval_nudges_within_limits_only():
     assert "RETRIEVAL_ADJUSTED" in decision.reason_codes
 
 
+def test_a_recurring_mistake_starts_at_a_targeted_hint_and_retrieval_cannot_lower_it():
+    plain = decide(situation(mastery=0.6, recurring_issue=True, recurring_problems=1))
+    assert plain.selected_level == 2 and "RECURRING_MISTAKE" in plain.reason_codes
+    lighter = {"reliable": True, "suggested_level": 1, "suggested_strategy": "conceptual_question", "support": 9, "effectiveness": 0.8, "provenance": "live"}
+    assert decide(situation(mastery=0.6, recurring_issue=True, recurring_problems=1, retrieval=lighter)).selected_level == 2
+    assert decide(situation(mastery=0.6, recurring_issue=True, category="syntax", issue_key="syntax:missing_colon")).reason_codes.count("RECURRING_MISTAKE") == 0
+
+
 def test_weak_retrieval_is_ignored():
     evidence = {"reliable": True, "suggested_level": 3, "suggested_strategy": "step_outline", "support": 1, "effectiveness": 0.9, "provenance": "live"}
     assert not decide(situation(retrieval=evidence)).used_retrieval

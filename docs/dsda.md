@@ -1,6 +1,6 @@
 # Dynamic Scaffolding Decision Algorithm (DSDA)
 
-**The report names DSDA and its purpose: choosing assistance from cognitive state, hint history and response time (§3, p.3; §6.3, p.8). It gives no formula, weights, thresholds or levels.** Everything below is this project's proposal. All values are experimental starting choices in `backend/app/tutoring/policy.yaml`, not validated findings. Current version: `dsda-2.0`.
+**The report names DSDA and its purpose: choosing assistance from cognitive state, hint history and response time (§3, p.3; §6.3, p.8). It gives no formula, weights, thresholds or levels.** Everything below is this project's proposal. All values are experimental starting choices in `backend/app/tutoring/policy.yaml`, not validated findings. Current version: `dsda-2.3`.
 
 The LLM does not run in this module. It may word a hint, but it cannot change the level, the strategy, the presentation limits, the solution protection, or the decision to wait for the learner.
 
@@ -21,7 +21,7 @@ DSDA answers two questions separately, in `tutoring/dsda.py`:
   "presentation": { "max_words": 70, "one_action_at_a_time": false, "format": "hint", "max_sentences": 3, "allow_code": "none" },
   "constraints": { "allow_complete_solution": false, "allow_analogous_example": false },
   "await_learner_action": true,
-  "policy_version": "dsda-2.2"
+  "policy_version": "dsda-2.3"
 }
 ```
 
@@ -58,6 +58,7 @@ A missing name has its own ladder: `conceptual_question` (1), `targeted_hint` (2
 | Situation | What happens | Code |
 |---|---|---|
 | First request on an issue | Starts at the score's level, at most L2 | `FIRST_CONTACT` |
+| First time on this problem, but the same kind of mistake happened on another problem | Starts at L2: a question about the idea has had its chance. Not for syntax slips. Retrieval may raise this, but not lower it, because its similar situations do not record whether a mistake recurs. | `RECURRING_MISTAKE` |
 | Asked again, same code, after a pause | Next unused step. High need may jump to more structure. A skipped step at L2 or above comes back before the tutor stops on unchanged code, since it is still help the learner has not seen. A conceptual question does not. | `ESCALATE_SAME_CODE` |
 | Asked again within 12 seconds | Next unused step, never skipping ahead | `RAPID_REREQUEST` |
 | Changed the code, same issue, no progress, and asked | Next unused step | `ESCALATE_NO_PROGRESS` |
@@ -102,6 +103,8 @@ S = weighted average of the known inputs − progress credit
 ```
 
 Level values are low 0.2, moderate 0.55, high 0.9. Weights are rescaled over the inputs that are known, so an unknown never counts as a value.
+
+**Which mastery.** Once the skills this problem uses have at least 2.0 evidence, mastery is the skill model's chance of solving *this problem* alone (see [learner-model.md](learner-model.md)). Before that, it is the topic's BKT estimate. The decision records which one it used (`mastery_source`: `skills` or `topic`) and its evidence, and "Why this hint?" shows the chance when it was used.
 
 **S below 0.20 → L0, below 0.40 → L1, below 0.60 → L2, below 0.80 → L3, otherwise L4.**
 
@@ -172,7 +175,14 @@ A rejected AI draft is rewritten at the same level and strategy, up to 3 attempt
 
 ## Reason codes
 
-`SOLVED, NO_EVIDENCE, SERVICE_UNAVAILABLE, EXPLICIT_REQUEST, SMALL_REQUEST, MORE_REQUEST, NUDGE_LADDER_USED, FIRST_CONTACT, NEW_ISSUE, SYNTAX_PRECISE, ESCALATE_NO_PROGRESS, ESCALATE_SAME_CODE, RAPID_REREQUEST, EVIDENCE_REVIEW, LADDER_EXHAUSTED, REPEATED_ISSUE, FADE_PROGRESS, PROGRESS_NO_HELP, OFFER_NEXT_STEP, HIGH_LOAD_CONCISE, OFFER_INDEPENDENT, AUTO_HINTS_OFF, RETRIEVAL_ADJUSTED, RETRIEVAL_ADJUSTED_DEMO, LOW_NEED, SUPPORT_NEEDED`
+`SOLVED, NO_EVIDENCE, SERVICE_UNAVAILABLE, EXPLICIT_REQUEST, SMALL_REQUEST, MORE_REQUEST, NUDGE_LADDER_USED, FIRST_CONTACT, NEW_ISSUE, SYNTAX_PRECISE, ESCALATE_NO_PROGRESS, ESCALATE_SAME_CODE, RAPID_REREQUEST, EVIDENCE_REVIEW, LADDER_EXHAUSTED, REPEATED_ISSUE, RECURRING_MISTAKE, FADE_PROGRESS, PROGRESS_NO_HELP, OFFER_NEXT_STEP, HIGH_LOAD_CONCISE, OFFER_INDEPENDENT, AUTO_HINTS_OFF, RETRIEVAL_ADJUSTED, RETRIEVAL_ADJUSTED_DEMO, LOW_NEED, SUPPORT_NEEDED`
+
+## Versions
+
+| Version | Change |
+|---|---|
+| `dsda-2.3` | Mastery comes from the skill model's chance on this problem once it has evidence. A mistake already made on another problem starts at L2 (`RECURRING_MISTAKE`). |
+| `dsda-2.2` | The previous version: everything on this page except the two changes above. |
 
 ## Tuning it
 

@@ -12,6 +12,12 @@ No model was configured during the audit (`LLM_PROVIDER=none`), so hint wording 
 
 The first round found 2 failing checks, and a later run found 1 more. The second round found the issues listed under agents 4, 5 and 6 below. All 37 checks and both checks over every hint pass on the final run.
 
+**Rerun on 2 December 2026, after the skill model was added** (method `sk-1.0`, policy `dsda-2.3`; see [learner-model.md](learner-model.md)). All 37 checks and both checks over every hint still pass. Two things differ from the earlier run, both expected:
+- Within a technique, the planner now picks the problem whose predicted chance is nearest 70%, so the problems named below changed: for example Count Even Digits rather than Count the Digits.
+- Retrieval's pooled outcomes in the development database again changed which strategy came first on the repeated-request scenario (`trace_failing_case`, then `targeted_hint`). Levels were 2, 2, 2, 3 as before, and the highest similarity between hints was again 0.38.
+
+The rows in [agent-audit-run.md](agent-audit-run.md) are from this rerun.
+
 ## Request lifecycle
 
 | Step | Where | Checked by |
@@ -54,6 +60,7 @@ The first round found 2 failing checks, and a later run found 1 more. The second
 - **Issues found:** none in this audit.
 - **Tests:** `test_unknown_confidence_is_left_out_not_assumed`, `test_cognitive_state_updates_from_repeated_requests`, `test_self_rating_carries_forward_until_replaced`, `test_thumbs_down_counts_as_evidence`, audit checks "Unknown confidence stays unknown" and "Moving from no answer to a close answer counts as progress".
 - **Status:** working. These are behavioural estimates, not validated against an outside measure.
+- **Added after the audit: the skill model (`sk-1.0`).** The Cognitive State step now also updates a per-skill ability estimate and gives the chance of solving this problem alone, with a range. The diagnosis picks the skill to blame, problem difficulties are calibrated from unassisted first attempts, and mistakes are counted across problems. Its trace adds `skill_chance_before`, `skill_chance`, `skill_evidence`, `skills_blamed` and `recurring_mistake`. Method, simulation check and limits: [learner-model.md](learner-model.md). Tests: `test_skill_model.py`, `test_skill_pipeline.py`.
 
 ### 3. Similar Learner Retrieval (`retrieval.py`, vectors `sv-1`)
 
@@ -66,7 +73,7 @@ The first round found 2 failing checks, and a later run found 1 more. The second
 - **Tests:** `test_query_changes_when_the_learner_state_changes_materially`, `test_retrieval_does_not_suggest_what_this_learner_already_saw`, `test_retrieval_output_exposes_no_identities_or_code`, `test_reliable_retrieval_changes_the_real_decision_and_is_labelled`, `test_profile_shows_similar_learners_only_as_counts`.
 - **Status:** working. Similarity is never treated as proof that an intervention works, and synthetic cases are labelled.
 
-### 4. Adaptive Scaffolding / DSDA (`dsda.py`, `hints.py`, policy `dsda-2.2`)
+### 4. Adaptive Scaffolding / DSDA (`dsda.py`, `hints.py`, audited at policy `dsda-2.2`, now `dsda-2.3`)
 
 - **Responsibility:** decide whether and how much to help (policy), word the help (generation), and check it before showing it (validation).
 - **Inputs:** diagnosis, cognitive estimates, retrieval, hint history and outcomes, strategies used, hints on this exact code, time since the last hint, the trigger and the request size.
@@ -90,6 +97,7 @@ The first round found 2 failing checks, and a later run found 1 more. The second
   6. For a return inside a loop, the print hint asks the learner to count the lines the print shows, then: "How many passes should the loop make, and what does your `return` do to that?"
 - **Tests:** `test_hint_quality.py` (22 tests), `test_every_ladder_step_is_distinct_and_passes_validation`, `test_repeated_requests_never_show_the_same_hint`, `test_never_returns_the_solution_through_the_ladder`, `test_leaked_solution_from_the_model_is_blocked_then_retried`, `test_model_failure_uses_labelled_fallback`, `test_prompt_injection_in_code_cannot_change_the_policy`, `test_help_never_climbs_the_ladder_without_a_request`, `test_print_hint_for_an_early_return_asks_how_many_passes_run`, the audit checks in "Wrong submissions without asking: help is offered, not pushed", and audit checks "Every hint names something concrete" (all hints) and "No hint uses generic advice" (all hints).
 - **Status:** working, with evidence on the built-in path. Model-written wording was tested with a scripted model only.
+- **Changed after the audit (`dsda-2.3`):** mastery is the skill model's chance of solving this problem once it has at least 2.0 evidence, and a mistake already made on another problem starts at level 2 (`RECURRING_MISTAKE`). Retrieval may raise that level but not lower it. See [dsda.md](dsda.md).
 
 ### 5. Reflection (`reflection.py`)
 
@@ -98,7 +106,7 @@ The first round found 2 failing checks, and a later run found 1 more. The second
 - **Outputs:** ask, defer or skip, with the prompt, its kind (the issue, or `solved:assisted`, `solved:first_try` and `solved:default`) and the context it names. For an answer: a quality (specific, partial, unsure or brief), a short reply, and the key ideas the answer named.
 - **Reads and writes:** reads earlier reflections. `Reflection` stores the kind and context with the question, then the answer, reply and quality when the learner answers (`POST /reflections/{id}/answer`, migration 0005). The answer is also logged as a learner event.
 - **What the answer changes:** an unsure answer counts as one sign of confusion in the next cycle's Cognitive State ("you said you were not sure"). After a solve, an unsure answer holds back a plan that was moving on: the Planner suggests one more problem of the same technique first (`REFLECTION_UNSURE`). When the plan shown with the question already gives one more problem of that technique, it stands, so the learner is not told the same thing twice. A clear, partial or short answer leaves the plan as it was.
-- **Evidence from the audit run:** after a solve with help, the question named the technique ("This problem used running totals..."). After a first-try solve the plan was Count the Digits, the next technique; "not sure, I just changed it until it passed" got a kind reply with one small thing to try, and the plan became Sum Odds Only, one more running-totals problem. After a solve with help the plan already was Sum Odds Only, so the same answer left it alone. A clear answer was confirmed by naming what it got right, and the plan stood. No reply graded the learner or contained code.
+- **Evidence from the audit run:** after a solve with help, the question named the technique ("This problem used running totals..."). After a first-try solve the plan was Count Even Digits, the next technique; "not sure, I just changed it until it passed" got a kind reply with one small thing to try, and the plan became Sum of Squares, one more running-totals problem. After a solve with help the plan already was Product of a List, another running-totals problem, so the same answer left it alone. A clear answer was confirmed by naming what it got right, and the plan stood. No reply graded the learner or contained code.
 - **Issues found:**
   1. Questions were fixed sentences, the same for every learner, for example "Which kind of input have you not yet considered?" They named nothing from the learner's code or the problem's technique.
   2. An answer was stored and nothing else happened: no reply, and no other agent read it. "I don't know" was treated the same as an answer that explained the bug.
@@ -128,7 +136,7 @@ The first round found 2 failing checks, and a later run found 1 more. The second
   4. When the topic is secure (mastery 0.75 or more, 2 or more independent solves, evidence 2.5 or more): a harder problem, then the next topic.
   5. The next topic is the next one forward. An earlier topic comes back only when it has work in it and is not yet secure. A weak prerequisite holds a topic back only while it still has problems to practise.
   6. Home uses the same rules as the plan after a submission, so they suggest the same next step.
-- **Evidence from the audit run:** a first-try solve of Sum to N (running totals) moved on to Count the Digits (digit loops, easy), the next technique in the lesson, not a harder problem. Home suggested the same problem. The route read Loops, Functions, Strings, Lists and dictionaries. After a solve with hints, the next problem was another running-totals problem at the same level.
+- **Evidence from the audit run:** a first-try solve of Sum to N (running totals) moved on to Count Even Digits (digit loops, easy), the next technique in the lesson, not a harder problem. Before the skill model the same step chose Count the Digits; within a technique the planner now picks the problem whose predicted chance is nearest 70%. Home suggested the same problem. The route read Loops, Functions, Strings, Lists and dictionaries. After a solve with hints, the next problem was another running-totals problem at the same level.
 - **Issues found:**
   1. Inside a topic, the next problem was chosen by difficulty only. Techniques were ignored, so a learner could get several problems of one technique in a row and never meet the next, or step up to medium with techniques still unpractised.
   2. The next topic was the first topic in the course that was not yet secure. A learner working in Functions could be sent back to Loops with no work there.
@@ -147,6 +155,7 @@ The first round found 2 failing checks, and a later run found 1 more. The second
   7. Home uses the consolidation wording ("One more running totals problem") when the technique already has a solve.
 - **Tests:** the planner tests in `test_reflection_and_planner.py` (technique order, step up, forward topics, Home agreeing with the plan, unsure reflection), `test_planner_keeps_unresolved_task_active`, the audit checks in "Learning Planner: from where the learner is, onward", and "One solve does not jump to a harder problem or topic".
 - **Status:** working, with evidence. The thresholds (2 solves, or 1 if fluent) are a teaching judgement, not tuned on real learners.
+- **Changed after the audit:** within a technique and level, the planner picks the problem whose predicted chance of solving it alone is nearest 70%. Practice the learner can already do is skipped: every unsolved problem at that technique and level is predicted at 85% or more, with enough evidence. The plan carries `predicted_success`, shown on the plan card.
 
 ## Hints now include
 

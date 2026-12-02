@@ -199,6 +199,22 @@ Test files: `rnp` = `backend/tests/test_reflection_and_planner.py`, `aud` = `scr
 | Planner takes the learner from where they are to advanced work, step by step | U | Technique and difficulty sequencing, forward topics, `route`, fluent solves in `planner.py` and `nodes.load_planner_views` | `rnp`, `aud`, `e2e` | Done. Thresholds are a teaching judgement. |
 | Home and the plan after a submission agree | U | One sequencing rule, fluent solves recorded per problem | `rnp`, `aud` | Done |
 
+## Knowing what the learner can solve
+
+Test files: `skm` = `backend/tests/test_skill_model.py` (pure), `skp` = `backend/tests/test_skill_pipeline.py` (through the pipeline), `sim` = `scripts/skills/simulate.py` (output in [learner-model-simulation.md](learner-model-simulation.md)). Method and limits are in [learner-model.md](learner-model.md).
+
+| Requirement | Source | Implementation | Tests | Status |
+|---|---|---|---|---|
+| Understand what the learner is able to solve, more deeply than a topic score, with no dataset | U | Per-skill ability with uncertainty, method `sk-1.0`, in `tutoring/skills.py`, stored by `skill_store.py`, migration `0006` | `skm`, `skp`, `sim` | Done. Checked in simulation only. Settings are reasoned, not fitted. |
+| A skill map for every problem | P | `scripts/skills/build_skill_map.py`: techniques from the lessons, constructs from the AST of each reference solution, habits from evidence. `content/skills.yaml`, `content/problem_skills.yaml`, overrides | `skm` map tests | Done: 116 skills, all 496 problems |
+| The diagnosis decides which skill is at fault | P | `BLAME` and `credit` in `skills.py` | `skm`, `skp` | Done. In simulation it helps what is learned beyond the starting point, not prediction. |
+| Problem difficulty learned from attempts, with privacy | P | `calibrated_difficulty`, `can_calibrate`: first attempts of consenting real accounts only, once each | `skm`, `skp` | Done |
+| Mistakes remembered across problems | P | `MISTAKES`, `LearnerMisconception`, `RECURRING_MISTAKE` in DSDA | `skp` | Done |
+| Placement check sets starting skill estimates | P | `skill_store.apply_placement`, `skills.placement` (allows for guessing) | `skm`, `skp` | Done |
+| DSDA and the planner use the chance of solving | P | `mastery_source` in `dsda.py` (`dsda-2.3`); nearest 70% and skipping work already within reach in `planner.py` | `skp`, `pol` | Done |
+| Honest uncertainty, shown to learners and teachers | U | Ranges, bands that need evidence, widening with time away. "What you can solve" in `ProfileView.tsx`, plan card chance | `skm`, `e2e` | Done |
+| Skill data exported and deleted with the account | U | Export fields, cascading foreign keys | `skp` | Done |
+
 ## Open decisions
 
 1. **Commit and merge:** this work is uncommitted, on branch `Trellis`.

@@ -87,6 +87,11 @@ class DSDAInput:
     seconds_since_last_action: float | None = None
     has_failing_example: bool = True
     has_question: bool = False  # the learner asked something specific, or pointed at their code
+    # From the skill model (app/tutoring/skills.py). With enough evidence, `mastery` is the predicted chance of solving
+    # this problem alone, which accounts for its difficulty; otherwise it is the topic estimate.
+    mastery_source: str = "topic"
+    recurring_issue: bool = False  # the same kind of mistake has already happened on another problem
+    recurring_problems: int = 0
 
 
 @dataclass(frozen=True)
@@ -197,6 +202,7 @@ REASONS = {
     "LADDER_EXHAUSTED": "You have seen all the help available for this version of your code.",
     "QUESTION_ASKED": "You asked about this directly, so this answers your question using what your code actually did.",
     "REPEATED_ISSUE": "The same issue has appeared in several attempts.",
+    "RECURRING_MISTAKE": "You have made this kind of mistake on another problem before, so this goes straight to what to check.",
     "FADE_PROGRESS": "You are making progress, so the help is lighter this time.",
     "PROGRESS_NO_HELP": "You are making progress, so the tutor is staying out of your way.",
     "HIGH_LOAD_CONCISE": "This looks like a lot right now, so here is just one thing to try.",
@@ -224,7 +230,7 @@ ISSUE_FOCUS = {
 }
 _EXPLAINED_CODES = (
     "QUESTION_ASKED", "SMALL_REQUEST", "MORE_REQUEST", "NEW_ISSUE", "ESCALATE_SAME_CODE", "RAPID_REREQUEST", "NUDGE_LADDER_USED", "ESCALATE_NO_PROGRESS",
-    "EVIDENCE_REVIEW", "LADDER_EXHAUSTED", "FADE_PROGRESS", "HIGH_LOAD_CONCISE", "RETRIEVAL_ADJUSTED", "RETRIEVAL_ADJUSTED_DEMO", "OFFER_NEXT_STEP",
+    "EVIDENCE_REVIEW", "LADDER_EXHAUSTED", "FADE_PROGRESS", "HIGH_LOAD_CONCISE", "RETRIEVAL_ADJUSTED", "RETRIEVAL_ADJUSTED_DEMO", "OFFER_NEXT_STEP", "RECURRING_MISTAKE",
 )
 
 
@@ -275,6 +281,7 @@ def decide(data: DSDAInput) -> DSDADecision:
         "used_strategies": list(data.used_strategies), "code_changed_since_last_hint": data.code_changed_since_last_hint,
         "seconds_since_last_hint": data.seconds_since_last_hint, "seconds_since_last_action": data.seconds_since_last_action, "explicit_request": data.trigger == "hint_request",
         "request_size": data.request_size, "issue_key": data.issue_key, "category": data.category,
+        "mastery_source": data.mastery_source, "recurring_issue": data.recurring_issue, "recurring_problems": data.recurring_problems,
     }
 
     def result(action: str, level: int, timing: str, codes: list[str], strategy: str, score: float = 0.0,
@@ -318,6 +325,7 @@ def decide(data: DSDAInput) -> DSDADecision:
     unhelpful = data.hints_without_progress_on_issue > 0 or data.last_hint_helpful is False
     prefer_lighter = False
     wanted_unprompted = score_level
+    keep_at_least = 0  # a floor from the learner's own history that similar situations may not lower
 
     # 1. Where on the ladder should this be, given what has happened?
     if not same_issue:
@@ -329,6 +337,11 @@ def decide(data: DSDAInput) -> DSDADecision:
             floor = min(max(floor, 2), policy["first_contact_max_level"])
             wanted_unprompted = max(wanted_unprompted, 2)
             codes.append("REPEATED_ISSUE")
+        elif data.recurring_issue and data.category != "syntax":
+            # Seen before on another problem: a question about the idea has had its chance, so start by pointing at it.
+            floor = min(max(floor, 2), policy["first_contact_max_level"])
+            keep_at_least = floor  # retrieval's situations do not know the mistake recurs, so they may raise this, not lower it
+            codes.append("RECURRING_MISTAKE")
     elif improving:
         floor = max(last - 1, 1)
         prefer_lighter = True
@@ -387,11 +400,11 @@ def decide(data: DSDAInput) -> DSDADecision:
         and not (explicit and data.request_size == "more")  # asking for more walks the ladder in order, so nothing is jumped over
     ):
         shift = policy["retrieval_max_level_shift"]
-        adjusted = max(1, min(ceiling, max(floor - shift, min(floor + shift, int(retrieved["suggested_level"])))))
+        adjusted = max(1, keep_at_least, min(ceiling, max(floor - shift, min(floor + shift, int(retrieved["suggested_level"])))))
         if adjusted != floor:
             floor, used_retrieval = adjusted, True
         suggested = retrieved.get("suggested_strategy")
-        preferred = next((s for s in ladder if s.strategy == suggested and s.strategy not in tried and s.level <= ceiling), None)
+        preferred = next((s for s in ladder if s.strategy == suggested and s.strategy not in tried and keep_at_least <= s.level <= ceiling), None)
         if preferred is not None:
             used_retrieval = True
     if used_retrieval:

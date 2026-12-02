@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Award, CalendarDays, Check, Flame, Minus } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import type { Profile } from "@/api/types";
+import type { Profile, SkillReport, SkillRow } from "@/api/types";
 import { HelpDialog, Stat } from "@/components/ui";
 import { timeAgo, VERDICT_LABEL } from "@/lib/format";
 
@@ -34,6 +34,74 @@ function Calendar({ days }: { days: Profile["calendar"] }) {
         <span className="grow" />{active} active day{active === 1 ? "" : "s"} in the last six months
       </div>
     </div>
+  );
+}
+
+const BAND_WORDS: Record<string, string> = { not_enough_evidence: "Not enough evidence yet", starting: "Just starting", developing: "Developing", proficient: "Proficient", strong: "Strong" };
+const KIND_WORDS: Record<string, string> = { technique: "Technique", construct: "Python", habit: "Habit", topic: "Topic" };
+const KIND_ORDER: Record<string, number> = { technique: 0, construct: 1, habit: 2, topic: 3 };
+
+/** The chance as a point inside its likely range, so a wide range reads as "not sure yet". */
+function ChanceBar({ row }: { row: SkillRow }) {
+  return (
+    <span className="chance">
+      <span className="chance-track" aria-hidden>
+        <span className="chance-range" style={{ left: `${row.low * 100}%`, width: `${Math.max(1, (row.high - row.low) * 100)}%` }} />
+        <span className="chance-point" style={{ left: `${row.chance * 100}%` }} />
+      </span>
+      <span className="nowrap"><strong>{percent(row.chance)}</strong> <span className="subtle">({percent(row.low)}–{percent(row.high)})</span></span>
+    </span>
+  );
+}
+
+function SkillsSection({ report, you }: { report: SkillReport | undefined; you: string }) {
+  const rows = [...(report?.skills ?? [])].sort((a, b) => (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9));
+  const mistakes = report?.mistakes ?? [];
+  const recurring = mistakes.filter((m) => m.recurring);
+  return (
+    <section className="card stack" aria-labelledby="skills-heading" data-testid="skills-section">
+      <div className="row" style={{ gap: 2 }}>
+        <h2 id="skills-heading">What {you === "you" ? "you" : "they"} can solve</h2>
+        <HelpDialog title="How is this worked out?">
+          <p>Each skill has an estimate of the chance of solving a typical problem that uses it, alone. It starts from {you === "you" ? "your" : "the"} starting answers and is unsure at first, which shows as a wide range. Every graded attempt narrows it.</p>
+          <p>Problems use several skills, and the tutor decides which one a mistake points to. An off-by-one answer counts against loop boundaries, not against the technique, and a syntax error only against writing valid Python. A solve counts for less after a big hint. The range widens again after a long time away.</p>
+          <p>These are estimates from coding work, not grades. They help choose the next problem and how much help to offer.</p>
+        </HelpDialog>
+      </div>
+      {rows.length === 0 ? <p className="muted" data-testid="skills-empty">No skill estimates yet. They appear after the first graded attempt or the starting check.</p> : (
+        <div className="table-wrap" tabIndex={0} role="group" aria-label="Scrollable table">
+          <table className="table" data-testid="skills-table">
+            <thead><tr>
+              <th scope="col">Skill</th><th scope="col">Chance alone</th><th scope="col">Estimate</th><th scope="col" className="num">Evidence</th><th scope="col" className="num">Alone / with help</th><th scope="col">Last practised</th>
+            </tr></thead>
+            <tbody>{rows.map((row) => (
+              <tr key={row.id} data-testid="skill-row" data-skill={row.id}>
+                <th scope="row"><span className="stack-xs"><span>{row.name}</span><span className="subtle">{KIND_WORDS[row.kind] ?? row.kind}{row.review ? " · worth reviewing" : ""}</span></span></th>
+                <td><ChanceBar row={row} /></td>
+                <td>{BAND_WORDS[row.band] ?? row.band}</td>
+                <td className="num">{row.observations} <span className="subtle">({row.evidence})</span></td>
+                <td className="num">{row.independent_solves} / {row.assisted_solves}</td>
+                <td className="nowrap subtle">{row.last_practiced ? timeAgo(row.last_practiced) : "–"}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      <div className="grid-2">
+        <div className="stack-s" data-testid="ready-next">
+          <h3>Ready to learn next</h3>
+          {(report?.ready_next ?? []).length === 0
+            ? <p className="subtle">This fills in once the skills these build on look secure.</p>
+            : <ul className="plain-list">{(report?.ready_next ?? []).map((skill) => <li key={skill.id}><strong>{skill.name}</strong> <span className="subtle">builds on {skill.prerequisites.join(", ")}</span></li>)}</ul>}
+        </div>
+        <div className="stack-s" data-testid="recurring-mistakes">
+          <h3>Mistakes that came back</h3>
+          {recurring.length === 0
+            ? <p className="subtle">{mistakes.length ? "No mistake has happened on more than one problem." : "No recurring mistakes."}</p>
+            : <ul className="plain-list">{recurring.map((m) => <li key={m.family} data-testid="recurring-mistake"><strong>{m.label}</strong> <span className="subtle">on {m.problems} problems, last {timeAgo(m.last_seen)}</span></li>)}</ul>}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -123,6 +191,8 @@ export function ProfileView({ profile, own }: { profile: Profile; own: boolean }
           ? <p>Knowledge checks: normalised gain <strong>{profile.improvement.knowledge_checks.mean_normalised_gain}</strong>, from the starting and closing checks.</p>
           : <p className="subtle">Knowledge checks: not taken yet, so learning gain is not measured.{own ? <> <Link to="/check/pre">Take the starting check</Link>.</> : null}</p>}
       </section>
+
+      <SkillsSection report={profile.skills} you={you} />
 
       <section className="card stack-s" aria-labelledby="matrix-heading">
         <div className="row" style={{ gap: 2 }}>

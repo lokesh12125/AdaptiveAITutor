@@ -103,6 +103,11 @@ class Problem(Base):
     source_retrieved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     learner_notes: Mapped[str | None] = mapped_column(Text)
     pattern: Mapped[str | None] = mapped_column(String(64))
+    # The skills this problem uses, with weights adding up to 1 (content/problem_skills.yaml), and its difficulty on the
+    # skill model's logit scale. The difficulty starts from the label and is calibrated by real learners' first attempts.
+    skills: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    rating: Mapped[float | None] = mapped_column(Float)
+    rating_count: Mapped[int] = mapped_column(Integer, default=0)
     owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     recommended_first: Mapped[bool] = mapped_column(Boolean, default=False)
     order_index: Mapped[int] = mapped_column(Integer, default=0)
@@ -398,6 +403,69 @@ class Recommendation(Base):
     reason_codes: Mapped[list[str]] = mapped_column(ARRAY(String(48)), default=list)
     alternatives: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Skill(Base):
+    """A skill in the skill map (content/skills.yaml): a technique, a Python construct, a habit, or a topic fallback."""
+
+    __tablename__ = "skills"
+    id: Mapped[str] = mapped_column(String(96), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(16))
+    unit_id: Mapped[str | None] = mapped_column(String(64))
+    description: Mapped[str] = mapped_column(Text, default="")
+    prerequisites: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    order_index: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class LearnerSkillState(Base):
+    """This learner's ability in one skill, as a belief: a mean and standard deviation on a logit scale (sk-1.0)."""
+
+    __tablename__ = "learner_skill_state"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    skill_id: Mapped[str] = mapped_column(String(96), primary_key=True)
+    mean: Mapped[float] = mapped_column(Float)
+    sd: Mapped[float] = mapped_column(Float)
+    evidence: Mapped[float] = mapped_column(Float, default=0.0)
+    observations: Mapped[int] = mapped_column(Integer, default=0)
+    independent_solves: Mapped[int] = mapped_column(Integer, default=0)
+    assisted_solves: Mapped[int] = mapped_column(Integer, default=0)
+    last_practiced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SkillObservation(Base):
+    """Why a skill estimate changed: one row per skill per graded attempt, so every estimate can be explained."""
+
+    __tablename__ = "skill_observations"
+    __table_args__ = (Index("ix_skill_obs_user_skill", "user_id", "skill_id", "created_at"),)
+    id: Mapped[str] = mapped_column(ID, primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    problem_id: Mapped[str | None] = mapped_column(ForeignKey("problems.id", ondelete="CASCADE"))
+    run_id: Mapped[str | None] = mapped_column(ID)
+    skill_id: Mapped[str] = mapped_column(String(96))
+    outcome: Mapped[float] = mapped_column(Float)
+    weight: Mapped[float] = mapped_column(Float)
+    predicted: Mapped[float] = mapped_column(Float)
+    reason: Mapped[str] = mapped_column(String(96))
+    mean_before: Mapped[float] = mapped_column(Float)
+    mean_after: Mapped[float] = mapped_column(Float)
+    sd_after: Mapped[float] = mapped_column(Float)
+    calibrated_item: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LearnerMisconception(Base):
+    """A kind of mistake this learner has made, counted across problems, so a recurring one can be recognised."""
+
+    __tablename__ = "learner_misconceptions"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    family: Mapped[str] = mapped_column(String(96), primary_key=True)
+    occurrences: Mapped[int] = mapped_column(Integer, default=0)
+    problem_ids: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    last_problem_id: Mapped[str | None] = mapped_column(String(96))
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class LearnerEvent(Base):

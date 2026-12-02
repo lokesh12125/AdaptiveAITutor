@@ -9,7 +9,8 @@
 | Grading | Tests in the sandbox, compared on the server | Must be exact and repeatable |
 | Diagnostic facts | Runner output, tests, AST | Must be true, not plausible |
 | Diagnostic inference, only when rules are unsure | Optional LLM | Rules cannot describe every misunderstanding |
-| Mastery | Weighted Bayesian Knowledge Tracing | Explainable, works with little data |
+| Mastery, per topic | Weighted Bayesian Knowledge Tracing | Explainable, works with little data |
+| What a learner can solve, per skill | Bayesian logistic ability per skill, updated online (Laplace approximation, as in Glicko), with Elo-style difficulty calibration. See [learner-model.md](learner-model.md) | Needs no training data, gives a chance per problem with a range, and every change has a recorded reason |
 | Confusion, load | Rules needing evidence | No labelled data exists to train on |
 | Retrieval | Cosine search in ChromaDB, then rules | The report specifies it. No model needed. |
 | DSDA | Rules from `policy.yaml` | Must be inspectable, and the LLM must not override it |
@@ -18,7 +19,7 @@
 | Reflection wording | Templates, or optional LLM | Same as hints |
 | Planner | Rules | Recommendations must be explainable |
 
-**No model is trained here.** A large model would not be justified: no suitable labels exist, and it would be harder to explain. Deep Knowledge Tracing from the report's survey could replace BKT if real sequence data becomes available.
+**No model is trained here.** A large model would not be justified: no suitable labels exist, and it would be harder to explain. The skill model updates its estimates from each learner's own attempts, but its settings are reasoned, not fitted. If real sequence data becomes available, those settings should be fitted by maximum likelihood first. Deep Knowledge Tracing from the report's survey could then be compared against it.
 
 ## Configuration
 

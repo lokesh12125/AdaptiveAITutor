@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import analytics
+from . import analytics, skill_store
 from .models import Evaluation, Hint, InteractionRecord, Problem, StateSnapshot, TopicState, Unit, User
 from .tutoring import cognitive
 from .tutoring.retrieval import CATEGORIES, LEVEL_VALUE, PROGRESS_VALUE, VECTOR_VERSION
@@ -207,7 +207,7 @@ def build_profile(db: Session, user_id: str) -> dict[str, Any]:
     return {
         "user": {"name": user.name, "joined": user.created_at, "experience": user.experience_level, "goal": user.goal, "is_demo": user.is_demo},
         "totals": totals, "calendar": calendar, "improvement": {"then_now": then_now, "weekly": weekly, "knowledge_checks": analytics.learning_gain(db, [user_id])},
-        "state_matrix": matrix, "vector": vector, "similar": similar,
+        "state_matrix": matrix, "vector": vector, "similar": similar, "skills": skill_store.skills_report(db, user),
         "milestones": [{"id": key, "title": title, "achieved": bool(test(totals))} for key, title, test in MILESTONES],
         "recent": recent,
     }

@@ -24,6 +24,7 @@ export type Plan = {
   unit_id: string | null; unit_title: string | null; keep_current_active: boolean;
   alternatives: { action: string; title: string; unit_id: string | null; problem_id: string | null }[];
   route?: RouteStep[];
+  predicted_success?: number | null; // the skill model's chance of solving the recommended problem alone
 };
 
 /** Where the learner is, then the topics ahead. "secure" means the planner considers the topic done. */
@@ -115,6 +116,18 @@ export type Profile = {
   similar: null | { matched: boolean; support: number | null; effectiveness: number | null; reason: string | null; demo_data: boolean; at: string };
   milestones: { id: string; title: string; achieved: boolean }[];
   recent: { problem_id: string; title: string | null; verdict: string | null; passed: number; total: number; at: string }[];
+  skills?: SkillReport;
+};
+export type SkillRow = {
+  id: string; name: string; kind: "technique" | "construct" | "habit" | "topic"; unit_id: string | null; description: string; chance: number; low: number; high: number;
+  band: string; evidence: number; observations: number; independent_solves: number; assisted_solves: number; last_practiced: string | null; days_since_practice: number | null; review: boolean;
+};
+export type SkillReport = {
+  method_version: string;
+  skills: SkillRow[];
+  ready_next: { id: string; name: string; kind: string; unit_id: string | null; prerequisites: string[] }[];
+  review: SkillRow[];
+  mistakes: { family: string; label: string; problems: number; occurrences: number; last_seen: string; recurring: boolean }[];
 };
 export type SubmissionRow = {
   id: string; created_at: string; status: string; verdict: string | null; passed: number; total: number; duration_ms: number | null; code: string;

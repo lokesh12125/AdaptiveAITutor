@@ -164,8 +164,9 @@ Lesson examples use a separate route, `POST /playground/run`. It runs code in th
 backend/   FastAPI API, LangGraph, agents, policy.yaml, migrations, tests
 runner/    Execution service, sandbox image and harness, tests
 frontend/  React app, unit tests, Playwright end-to-end tests
-content/   Units, problems, tests, reference solutions, topic lessons, knowledge checks
+content/   Units, problems, tests, reference solutions, topic lessons, knowledge checks, the skill map
 data/      Provenance notes and the importer's made-up test fixture
-scripts/   Setup, development start, content verification, curriculum conversion, problem bank
+scripts/   Setup, development start, content verification, curriculum conversion, problem bank, agent audit,
+           skill map builder and learner-model simulation (scripts/skills)
 docs/      This documentation
 ```
