@@ -16,8 +16,9 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
+from .. import skill_store
 from ..db import session_scope
 from ..models import (
     AgentStep,
@@ -31,8 +32,10 @@ from ..models import (
     PipelineRun,
     Problem,
     ProblemSolution,
+    ProblemTest,
     Recommendation,
     Reflection,
+    SkillObservation,
     StateSnapshot,
     TopicState,
     Unit,
@@ -46,6 +49,7 @@ from . import planner as planner_agent
 from . import questions as question_agent
 from . import reflection as reflection_agent
 from . import retrieval as retrieval_agent
+from . import skills as skill_model
 from .contracts import DiagnosticOutput, DSDADecision, Fact
 from .diagnostic import ISSUE_TITLES, PreviousAttempt, compare_with_previous, comparison_facts, run_diagnostic
 from .history import InteractionHistory, load_history
@@ -289,6 +293,7 @@ def intake(state: dict[str, Any]) -> dict[str, Any]:
                     "id": problem.id, "title": problem.title, "description": problem.description,
                     "unit_id": problem.unit_id, "difficulty": problem.difficulty, "difficulty_score": problem.difficulty_score,
                     "concepts": problem.concepts, "function_name": problem.function_name, "source_type": problem.source_type, "pattern": problem.pattern,
+                    "skills": problem.skills or [], "rating": problem.rating,
                 },
                 "preferences": user.preferences or {},
                 "goal": user.goal, "experience": user.experience_level, "is_demo": user.is_demo, "is_synthetic": user.is_synthetic,
@@ -501,12 +506,56 @@ def cognitive_state(state: dict[str, Any], record: StepRecord) -> dict[str, Any]
     with session_scope() as db:
         resolved = _resolve_hint_outcomes(db, event, evaluation, diag)
         data = _load_cognitive_input(db, event, problem, evaluation, diag, is_graded(state), history_for(db, state))
-    output = cognitive_agent.run_cognitive(data)
+        output = cognitive_agent.run_cognitive(data)
+        output.skills = _assess_skills(db, event, problem, evaluation, diag, data, is_graded(state))
+    skills = output.skills or {}
     record.output = {
         "mastery": output.mastery.value, "band": output.mastery.band, "updated": output.mastery.updated, "confidence": output.confidence,
         "confusion": output.confusion, "load": output.cognitive_load, "progress": output.progress, "hints_resolved": resolved,
+        "skill_chance_before": skills.get("predicted_before"), "skill_chance": skills.get("predicted"), "skill_evidence": skills.get("evidence"),
+        "skills_blamed": skills.get("blamed"), "recurring_mistake": (skills.get("recurring") or {}).get("family"),
     }
     return {"cognitive": output.model_dump()}
+
+
+def _test_results(db, problem_id: str, evaluation_id: str | None) -> list[tuple[str, bool]]:
+    """Each test's kind of case and whether it passed, for the skill model's habits. Hidden inputs are not read."""
+    row = db.get(Evaluation, evaluation_id) if evaluation_id else None
+    if row is None:
+        return []
+    categories = dict(db.execute(select(ProblemTest.id, ProblemTest.category).where(ProblemTest.problem_id == problem_id)).all())
+    return [(categories.get(r.get("test_id")) or "typical", bool(r.get("passed"))) for r in (row.internal_results or []) if r.get("test_id")]
+
+
+def _assess_skills(db, event: dict[str, Any], problem: dict[str, Any], evaluation: dict[str, Any], diag: dict[str, Any],
+                   data: cognitive_agent.CognitiveInput, graded: bool) -> dict[str, Any] | None:
+    """The skill model's update for this attempt. Nothing is stored here: finalize writes it with the rest of the cycle."""
+    user = db.get(User, event["user_id"])
+    names = {skill_id: skill.name for skill_id, skill in skill_store.catalogue(db).items()}
+    weights = skill_store.weights_for(problem, set(names))
+    if not weights:
+        return None
+    facts = skill_model.AttemptFacts(
+        category=diag["category"], issue_key=diag["issue_key"], ratio=data.ratio, graded=graded, same_code_as_previous=data.same_code_as_previous,
+        max_hint_level=data.max_hint_level_since_last_solve, earlier_failures=len(data.attempts), source_type=problem.get("source_type", "curriculum"),
+        test_results=_test_results(db, event["problem_id"], evaluation.get("id")) if graded else [],
+    )
+    difficulty = skill_store.difficulty_of(problem)
+    result = skill_model.assess(facts, weights, skill_store.load_beliefs(db, user.id), difficulty, user.experience_level)
+    row = db.get(Problem, event["problem_id"])
+    # A difficulty is about solving alone at the first try, so only an unassisted first attempt that ran calibrates it.
+    calibrate = (result.updated and diag["category"] != "syntax" and skill_store.can_calibrate(user, row) and skill_store.first_real_attempt(db, user.id, row.id, evaluation.get("id"))
+                 and not skill_store.helped_before(db, user.id, row.id) and not skill_store.already_calibrated(db, user.id, row.id))
+    changed = {o.skill for o in result.observations}
+    return {
+        "method_version": result.method_version, "difficulty": round(difficulty, 3), "updated": result.updated, "explanation": result.explanation,
+        "problem_skills": [{**w, "name": names.get(w["skill"], w["skill"])} for w in weights],
+        "predicted_before": result.predicted_before, "predicted": result.predicted, "low": result.interval[0], "high": result.interval[1], "evidence": result.evidence,
+        "observations": [{**o.__dict__, "name": names.get(o.skill, o.skill)} for o in result.observations], "blamed": result.blamed,
+        "beliefs": [skill_store.belief_to_dict(result.beliefs[skill]) for skill in sorted(changed)],
+        "calibrate": {"outcome": skill_model.first_attempt_outcome(diag["category"]), "predicted": result.predicted_before} if calibrate else None,
+        "recurring": skill_store.recurring_mistake(db, user.id, diag["issue_key"], event["problem_id"]) if graded and diag["category"] != "accepted" else None,
+    }
 
 
 # ---------------------------------------------------------------- retrieval
@@ -561,9 +610,14 @@ def dsda(state: dict[str, Any], record: StepRecord) -> dict[str, Any]:
     last_on_issue = on_issue[-1] if on_issue else None
     comparison = diag.get("comparison") or {}
     evidence = diag.get("evidence") or {}
+    skills = cog.get("skills") or {}
+    use_skills = skills.get("predicted") is not None and (skills.get("evidence") or 0) >= skill_model.POLICY["min_evidence_for_decisions"]
+    recurring = skills.get("recurring") or {}
     data = dsda_agent.DSDAInput(
         trigger=event["trigger"], request_size=event.get("request_size"), category=diag["category"], issue_key=diag["issue_key"],
-        repeat_count=diag.get("repeat_count", 1), mastery=cog["mastery"]["value"], mastery_evidence=cog["mastery"]["evidence_weight"],
+        repeat_count=diag.get("repeat_count", 1),
+        mastery=skills["predicted"] if use_skills else cog["mastery"]["value"], mastery_evidence=skills["evidence"] if use_skills else cog["mastery"]["evidence_weight"],
+        mastery_source="skills" if use_skills else "topic", recurring_issue=bool(recurring), recurring_problems=recurring.get("other_problems", 0),
         confidence=cog.get("confidence"), confusion=cog.get("confusion"), load=cog.get("cognitive_load"), progress=cog.get("progress", "unknown"),
         last_level_on_issue=last_on_issue.level if last_on_issue else 0, last_level_any=hints[-1].level if hints else 0,
         last_hint_issue=hints[-1].issue_key if hints else None, hints_on_issue=len(on_issue),
@@ -755,7 +809,7 @@ def _fluent_solves(db, user: User) -> set[str]:
     return fluent
 
 
-def load_planner_views(db, user: User) -> tuple[list[planner_agent.UnitView], list[planner_agent.ProblemView]]:
+def load_planner_views(db, user: User, updated_beliefs: dict[str, skill_model.Belief] | None = None) -> tuple[list[planner_agent.UnitView], list[planner_agent.ProblemView]]:
     states = {s.unit_id: s for s in db.scalars(select(TopicState).where(TopicState.user_id == user.id)).all()}
     units = [
         planner_agent.UnitView(
@@ -775,10 +829,12 @@ def load_planner_views(db, user: User) -> tuple[list[planner_agent.UnitView], li
     attempted = {pid: index for index, (pid, _) in enumerate(recent)}
     fluent = _fluent_solves(db, user)
     rows = db.scalars(select(Problem).where(Problem.archived.is_(False), (Problem.owner_id.is_(None)) | (Problem.owner_id == user.id)).order_by(Problem.order_index)).all()
+    visible = [p for p in rows if p.owner_id is None or p.id in attempted]
+    chances = skill_store.predictions(db, user, visible, updated_beliefs)
     problems = [
         planner_agent.ProblemView(id=p.id, title=p.title, unit_id=p.unit_id, difficulty=p.difficulty, solved=p.id in solved, attempted=p.id in attempted, recommended_first=p.recommended_first, pattern=p.pattern,
-                                   fluent=p.id in fluent)
-        for p in rows if p.owner_id is None or p.id in attempted
+                                   fluent=p.id in fluent, predicted=(chances.get(p.id) or {}).get("chance"), technique_evidence=(chances.get(p.id) or {}).get("technique_evidence", 0.0))
+        for p in visible
     ]
     problems.sort(key=lambda p: attempted.get(p.id, 10**6))
     return units, problems
@@ -799,7 +855,8 @@ def planner(state: dict[str, Any], record: StepRecord) -> dict[str, Any]:
     solved_now = diag["category"] == "accepted" and is_graded(state)
     with session_scope() as db:
         user = db.get(User, event["user_id"])
-        units, problems = load_planner_views(db, user)
+        updated = {row["skill"]: skill_store.belief_from_dict(row) for row in (cog.get("skills") or {}).get("beliefs", [])}
+        units, problems = load_planner_views(db, user, updated)
         hints = db.scalars(select(Hint.level).where(Hint.user_id == event["user_id"], Hint.problem_id == event["problem_id"], Hint.delivery == "shown")).all()
     max_level = max(hints, default=0)
     for unit in units:
@@ -878,6 +935,25 @@ def _persist_learning(db, state: dict[str, Any], run: PipelineRun) -> dict[str, 
         else:
             topic.assisted_solved += 1
     topic.updated_at = datetime.now(UTC)
+
+    skills = cog.get("skills") or {}
+    if skills.get("updated"):
+        skill_store.save_beliefs(db, event["user_id"], [skill_store.belief_from_dict(row) for row in skills["beliefs"]])
+        calibration = skills.get("calibrate")
+        for o in skills.get("observations", []):
+            db.add(SkillObservation(user_id=event["user_id"], problem_id=event["problem_id"], run_id=run.id, skill_id=o["skill"], outcome=o["outcome"], weight=o["weight"],
+                                    predicted=o["predicted"], reason=o["reason"][:96], mean_before=o["mean_before"], mean_after=o["mean_after"], sd_after=o["sd_after"],
+                                    calibrated_item=bool(calibration)))
+        if calibration:
+            problem_row = db.get(Problem, event["problem_id"], with_for_update=True)
+            start = problem_row.rating if problem_row.rating is not None else skill_model.item_prior(problem_row.difficulty)
+            rating = round(skill_model.calibrated_difficulty(start, problem_row.rating_count, calibration["predicted"], calibration["outcome"]), 4)
+            # A plain UPDATE that keeps updated_at: that column marks edits to the question's tests, and results older
+            # than it are never reused, so calibration must not make every learner's earlier results look stale.
+            db.execute(update(Problem).where(Problem.id == problem_row.id)
+                       .values(rating=rating, rating_count=Problem.rating_count + 1, updated_at=Problem.updated_at).execution_options(synchronize_session=False))
+        if diag["category"] != "accepted":
+            skill_store.record_mistake(db, event["user_id"], diag["issue_key"], event["problem_id"])
 
     db.add(StateSnapshot(
         run_id=run.id, user_id=event["user_id"], unit_id=problem["unit_id"], problem_id=event["problem_id"], version=cog["state_version"], method_version=cog["method_version"],

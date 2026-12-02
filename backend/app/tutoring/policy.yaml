@@ -1,7 +1,7 @@
 # Experimental starting values chosen by the project team. None of these are validated research
 # results, and the report does not specify them. They exist in this file so they can be tuned and compared.
 dsda:
-  policy_version: dsda-2.2
+  policy_version: dsda-2.3  # 2.3: skill-model chance per problem, recurring mistakes across problems
   # Weights for the need-for-help score. Unknown inputs are left out and the rest are rescaled.
   weights:
     low_mastery: 0.22
@@ -95,3 +95,35 @@ planner:
   dependence_ratio: 0.6        # share of assisted solves above which more independent practice comes first
   prerequisite_gap: 0.45       # prerequisite mastery below this suggests practising it first
   stuck_attempts: 4
+  # Problem choice from the skill model (see docs/learner-model.md)
+  target_success: 0.70         # prefer the problem whose predicted chance of solving it alone is nearest this
+  skip_success: 0.85           # a technique counts as practised at a level when every unsolved problem there is predicted at least this...
+  skip_min_evidence: 2.0       # ...and the technique's own evidence is at least this
+
+skills:
+  method_version: sk-1.0
+  # Ability is on a logit scale: 0 means an even chance on a typical medium problem.
+  prior_mean_by_experience: {new: -1.0, some: -0.5, intermediate: 0.0, advanced: 0.7, unknown: -0.5}
+  prior_sd: 1.0
+  min_sd: 0.12
+  sd_growth_per_day: 0.05      # uncertainty grows with time away from a skill (variance grows by this squared, per day)
+  item_rating_by_label: {easy: -1.0, medium: 0.0, hard: 1.0}
+  item_step: 0.4               # difficulty step for a problem's first calibration attempt...
+  item_step_decay: 0.05        # ...shrinking as more learners have calibrated it
+  untagged_weight: 0.5         # weight for a skill the diagnosis implicates but the problem is not tagged with
+  solve_outcome_by_hint_level: [1.0, 0.85, 0.7, 0.5, 0.35]
+  attempt_weight: {solved: 1.0, logic_failure: 0.8, resource_limit: 0.6, not_implemented: 0.3}
+  other_skills_factor: 0.5     # skills not blamed for a diagnosed mistake get this share of the attempt's weight
+  repeat_failure_decay: 0.5    # each earlier failure on the same problem divides a new failure's weight by (1 + this x failures)
+  imported_factor: 0.5
+  syntax_error_weight: 1.0     # a syntax error is evidence about writing valid Python only
+  syntax_ok_weight: 0.3        # code that parses is a little evidence the other way
+  test_category_weight: 0.5    # results on unusual-input and large-input tests, for the two habits
+  placement_weight: 0.6
+  placement_guess: 0.25        # a four-option question can be answered right by guessing
+  placement_difficulty: -0.5
+  min_evidence_for_band: 1.5
+  min_evidence_for_decisions: 2.0  # DSDA and the planner use the skill estimate only with at least this much evidence
+  interval_z: 1.2816           # an 80% interval
+  review_after_days: 21
+  recurring_problems: 2        # a mistake counts as recurring once it has happened on this many different problems

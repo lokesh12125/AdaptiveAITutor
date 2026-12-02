@@ -2,7 +2,7 @@
 
 Implementation of the **Cognitive-State Guided Multi-Agent Adaptive Scaffolding Framework (CSMASF)** for the project *Adaptive Multi-Agent AI Tutoring System for Personalized Programming Education* (23CSE498, Amrita School of Computing).
 
-Learners write Python in a real workspace. Six agents on a cyclic LangGraph diagnose each attempt, estimate learner state, look at what helped in similar situations, choose how much help fits, ask a reflective question about the learner's own code when it helps and reply to the answer, and plan the next step: each technique at the easy level, then medium, then hard, then the next topic. The learner sees one coordinated tutor that gives the smallest useful hint, never the solution, takes a different approach each time they ask, and offers further help rather than pushing it. Questions from other sites can be pasted or imported from a link, and work with the same tutor. Each learner has a profile showing how much they have done, how they have improved, and the tutor's estimate of their learning state per topic, and teachers see the same measures for their class.
+Learners write Python in a real workspace. Six agents on a cyclic LangGraph diagnose each attempt, estimate learner state, look at what helped in similar situations, choose how much help fits, ask a reflective question about the learner's own code when it helps and reply to the answer, and plan the next step: each technique at the easy level, then medium, then hard, then the next topic. The learner sees one coordinated tutor that gives the smallest useful hint, never the solution, takes a different approach each time they ask, and offers further help rather than pushing it. Questions from other sites can be pasted or imported from a link, and work with the same tutor. Each learner has a profile showing how much they have done, how they have improved, the tutor's estimate of their learning state per topic, and what they can solve, skill by skill, with how sure the tutor is. Teachers see the same measures for their class.
 
 > **Status:** tested as software, including in real browsers and against real Docker sandboxes. **It has not been evaluated with real learners, so there is no evidence yet that it improves learning.** See [limitations](docs/limitations.md).
 
@@ -127,6 +127,18 @@ Extra hidden tests (about 32 per problem) are generated with the reference solut
 backend/.venv/bin/python scripts/problem_bank/extra_tests.py
 ```
 
+Each problem's skills (its technique, the Python constructs its solution needs) come from the skill map. Rebuild it after adding or changing problems, then reseed. To tag a problem by hand, add it to `content/skill_overrides.yaml`:
+
+```bash
+backend/.venv/bin/python scripts/skills/build_skill_map.py
+```
+
+The learner model is checked with simulated students whose abilities are known. It runs in a few seconds and needs no services:
+
+```bash
+backend/.venv/bin/python scripts/skills/simulate.py > docs/learner-model-simulation.md
+```
+
 To check the agents end to end against a running development stack, run the audit. It prints a report of every agent's output in each scenario, and exits with an error if a check fails:
 
 ```bash
@@ -144,6 +156,7 @@ Topic notes are in `content/notes/topics.yaml`, and approach guidance for each t
 | [Architecture](docs/architecture.md) | Components, graph, sequence, event semantics, failure handling |
 | [Agents](docs/agents.md) | Inputs, outputs and method for each agent |
 | [DSDA](docs/dsda.md) | Decision format, help ladder, strategies, score, rules, worked example, configuration |
+| [Learner model](docs/learner-model.md) | What a learner can solve, skill by skill: skill map, method, evidence rules, privacy, limits, with [simulation results](docs/learner-model-simulation.md) |
 | [Repeated-hint bug report](docs/bug-repeated-hint.md) | Root cause, data flow before and after, and the tests that prove the fix |
 | [Agent audit](docs/agent-audit.md) | Each agent's inputs, outputs, issues found, fixes, tests and status, with [the last audit run](docs/agent-audit-run.md) |
 | [Importing questions](docs/data-imports.md) | Paste and link import, what each site allows, labelling of tests |

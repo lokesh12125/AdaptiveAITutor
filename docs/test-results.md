@@ -1,29 +1,47 @@
 # Test results
 
-Run on 10 November 2026 (the latest round in the evening), on macOS (Apple Silicon, 8 GB RAM) with Docker Desktop 29.8, Python 3.12 and Node 26. These ran on the development checkout, one suite at a time, after the last code change. The earlier clean-copy run of `setup.sh` was not repeated for this work. See "Not verified".
+Run on 2 December 2026, on macOS 27.2 (Apple Silicon, 8 GB RAM) with Docker Desktop 29.8, Python 3.12.13 and Node 26.4. These ran on the development checkout, one suite at a time, after the last code change. Rows marked with an earlier date, or "earlier round", were not re-run in this round. The earlier clean-copy run of `setup.sh` was not repeated for this work. See "Not verified".
 
 ## Summary
 
 | Suite | Result | What it uses |
 |---|---|---|
 | Execution service | **39 passed** (9 November) | Real Docker sandbox containers. Not re-run: the execution service did not change in this work. |
-| Backend | **551 passed** | Real PostgreSQL, real execution service, real LangGraph and ChromaDB. **Model scripted.** Network simulated for link import. |
+| Backend | **588 passed** | Real PostgreSQL, real execution service, real LangGraph and ChromaDB. **Model scripted.** Network simulated for link import. Includes 36 tests of the skill model (20 pure, 16 through the pipeline). |
 | Frontend unit | **21 passed** | Vitest |
 | Browser end-to-end | **59 passed** | Real Chrome against the full running stack, in one full run after the last change. |
-| Accessibility (within the above) | **Passed, no violations** | axe-core, WCAG 2.0/2.1 A and AA rules, 28 screens or states, each in both themes, including Add question with the previous questions open, the profile, the teacher's view of a student, the lesson, practice, tutor answer, Learn panel and search screens |
-| Curriculum verification | **496 of 496** | Each reference solution passes all of its tests (15,717 in total) and each starter does not, in the real sandbox |
+| Accessibility (within the above) | **Passed, no violations** | axe-core, WCAG 2.0/2.1 A and AA rules, 28 screens or states, each in both themes, including the profile with its new "What you can solve" section, Add question with the previous questions open, the profile, the teacher's view of a student, the lesson, practice, tutor answer, Learn panel and search screens |
+| Curriculum verification | **496 of 496** (10 November) | Each reference solution passes all of its tests (15,717 in total) and each starter does not, in the real sandbox. Not re-run: no problem, test or solution changed in this round. |
 | Agent audit | **37 of 37 checks, and both checks over every hint** | `scripts/agent_audit.py` drove 9 scenarios through the running stack; every row is in [agent-audit-run.md](agent-audit-run.md) |
+| Learner model, simulated students | **Ran** | `scripts/skills/simulate.py`: 200 simulated students per run, in 2 worlds and 2 orders, with ablations. Results and their limits in [learner-model-simulation.md](learner-model-simulation.md) |
 | TypeScript strict check, production build | **Passed** | `tsc`, `vite build` |
 | Lint | **Passed** | Ruff on the backend, its tests and the content scripts. No ESLint for TypeScript. |
-| Migrations | **Passed** (9 November); **0005 applied** | Up, down, up, and no model drift (`alembic check`), on a scratch database, on 9 November. This round added `0005_reflection_replies` (the reflection's kind, context, reply and quality), applied to the development database (`alembic current` shows 0005). Up, down, up for 0005 on a scratch database was not run. |
-| Migration on existing data | **Passed** | Development database: 313 completed runs became 313 interaction records |
-| Clean install of the backend | **Passed** | New virtual environment, installed from `pyproject.toml`, and the new modules import |
-| API container image | **Built** | The image builds, and the new modules import inside it. The whole stack was not started. |
-| Link import, live | **Checked by hand** | Project Euler, Rosetta Code and Wikipedia read; AtCoder refused on its `noai` marker; a LeetCode link never contacted the site; one real Codeforces API lookup |
+| Migrations | **Passed** | This round added `0006_skill_model` (skills, learner skill states, skill observations, recurring mistakes, and each problem's skills and calibrated difficulty). On a scratch database: up to 0006, down to 0005, up again, and `alembic check` found no model drift. Applied to the development database. |
+| Migration on existing data | **Passed** (earlier round) | Development database: 313 completed runs became 313 interaction records |
+| Clean install of the backend | **Passed** (earlier round) | New virtual environment, installed from `pyproject.toml`, and the new modules import |
+| API container image | **Built** (earlier round) | The image builds, and the new modules import inside it. The whole stack was not started. |
+| Link import, live | **Checked by hand** (earlier round) | Project Euler, Rosetta Code and Wikipedia read; AtCoder refused on its `noai` marker; a LeetCode link never contacted the site; one real Codeforces API lookup |
 
 One earlier full backend run reported 9 execution service failures and 1 backend failure, because two suites ran at the same time and overloaded Docker. They passed when run one at a time, so the README now says to run them that way.
 
-**Latest round (agents as a tutor beside the learner, Learn links, theme in new tabs).** Learn links from a problem open the topic's lesson. Reflection questions name the learner's own code, the tutor replies to answers, and an unsure answer reaches the Cognitive State and the Planner. The Planner sequences each topic by technique and difficulty and moves forward, with a route. Help after a first hint is offered, not pushed. A lesson opened in a new tab keeps the theme. What failed on the way, and how it was fixed:
+**Latest round (what a learner can solve: the per-skill learner model).** Each problem is mapped to its skills, each learner has an ability estimate per skill with a range, the diagnosis decides which skill takes the blame, problem difficulties are calibrated from unassisted first attempts, mistakes are counted across problems, and DSDA, the planner, the profile and the teacher's view use the estimates. See [learner-model.md](learner-model.md). What failed on the way, and how it was fixed:
+- **The simulation found a bias.** The model gave a failed attempt partial credit for the tests it passed, when updating skills and when calibrating difficulty. It predicts solving, not passing tests, so it expected more success than happened: by 0.046 on a first try in the matched world. Both now count a failure as a failure, and the gap is 0.018.
+- **The first full backend run had 4 failures out of 585.**
+  - Calibrating a problem's difficulty updated `problems.updated_at`, which marks edits to a question's tests. So every earlier result on that problem looked stale, and a hint after a submission ran the code again instead of reusing it (`test_hint_after_submit_reuses_existing_evidence`). Calibration now leaves that column alone.
+  - When retrieval suggested a lighter level, a recurring mistake could start at a conceptual question (`test_a_mistake_seen_on_another_problem_starts_at_a_targeted_hint`). Retrieval may now raise that starting level, but not lower it, because its similar situations do not record whether a mistake recurs. A new policy test covers it.
+  - Two hint-ladder tests started one level higher than expected, because retrieval found a reliable match. They passed in the rerun after the first fix, which changed how often earlier tests in the same session ran code again, and nothing in them was changed. Retrieval reads outcomes pooled by earlier tests in the session, so these tests depend on test order.
+- **Reviewing the calibration code found two more cases.** A hint shown before the first attempt, or solving the problem again later, could still calibrate a difficulty as if solved alone. Now only a learner's first attempt that ran, with no hint about anything but syntax before it, calibrates. Two new tests cover this.
+- **While building it:**
+  - the placement check crashed, because a loop variable hid the list of answers;
+  - an off-by-one failure on an easy problem slightly lowered the technique, which is why a skill the diagnosis did not blame is never counted against;
+  - the plan's chance was missing from the response;
+  - one browser expectation assumed a general wrong answer is a remembered mistake, which it is not.
+
+  All were fixed. In the first run of the new tests, two runs did not finish while the sandbox started cold. They passed on rerun.
+
+The final runs above are all on the finished code.
+
+**Previous round (agents as a tutor beside the learner, Learn links, theme in new tabs).** Learn links from a problem open the topic's lesson. Reflection questions name the learner's own code, the tutor replies to answers, and an unsure answer reaches the Cognitive State and the Planner. The Planner sequences each topic by technique and difficulty and moves forward, with a route. Help after a first hint is offered, not pushed. A lesson opened in a new tab keeps the theme. What failed on the way, and how it was fixed:
 - After the agent changes, 7 backend tests failed. 5 of them encoded the old behaviour, in which help climbed the ladder on its own, and were changed on purpose. 2 found real problems: the planner labelled a same-level step as a step up, and the new offer rule hid the "progress, no help" decision. Both were fixed.
 - The audit found Home and the post-submit plan suggesting different problems after a first-try solve. It was fixed by recording fluent solves.
 - 2 browser tests failed because they expected the old behaviour (a new hint after every wrong submission, and "Your answer is saved"). They were rewritten for the new behaviour and pass.
@@ -32,11 +50,9 @@ One earlier full backend run reported 9 execution service failures and 1 backend
 - The screen check found 4 more problems, all fixed: the offer card said the same thing twice, reflection text showed raw backticks, the route skipped Functions for a new learner in Loops, and Home called consolidation a "next technique".
 - One full backend run had 1 failure: `test_hidden_tests_never_reach_the_client` found "5050" inside a random id, not in a hidden answer. The check now ignores ids and timestamps, and it still catches the value itself.
 
-The final runs above are all on the finished code.
+**Earlier round (agent audit and test coverage).** It added the collapsible list of previously added questions, the agent audit and its fixes, 30 or more tests for 487 of the 496 problems, labelled test categories, and more suggested tests for imported questions. The audit's first run failed 2 of its checks: built-in hints for logic mistakes named nothing concrete in 8 of 16 cases, and the diagnosed cause could not be read from the trace. A later run caught a trace hint cut short by the sentence limit. All were fixed, and the final run passes. In the backend, 2 hint tests failed after the wording change: one level-1 wording ran past the sentence limit, and another dropped the words a pipeline test checks for. Both wordings were fixed. The full backend suite then passed in one run (522). The sandbox check passed for all 496 problems after the tests were regenerated with balanced answers. The execution service suite (39) was not re-run, because that code did not change.
 
-**Previous round (agent audit and test coverage).** It added the collapsible list of previously added questions, the agent audit and its fixes, 30 or more tests for 487 of the 496 problems, labelled test categories, and more suggested tests for imported questions. The audit's first run failed 2 of its checks: built-in hints for logic mistakes named nothing concrete in 8 of 16 cases, and the diagnosed cause could not be read from the trace. A later run caught a trace hint cut short by the sentence limit. All were fixed, and the final run passes. In the backend, 2 hint tests failed after the wording change: one level-1 wording ran past the sentence limit, and another dropped the words a pipeline test checks for. Both wordings were fixed. The full backend suite then passed in one run (522). The sandbox check passed for all 496 problems after the tests were regenerated with balanced answers. The execution service suite (39) was not re-run, because that code did not change.
-
-**Earlier round.** This round added the profile page, the teacher's columns for each measure, the learner's own questions listed apart, 128 new problems and 3,223 generated tests. In the first full backend run, 2 of 499 tests failed. One was a test from earlier work that required the interaction record not to keep the situation vector; the record now keeps it on purpose, because the profile shows it, so the test was changed to check the vector is stored and within −1 to 1. The other was the hidden-answer check catching the new "What Kind of Number?" problem, whose answer `"text"` is also the name of its input type; the answer became `"not a number"`. Both passed on rerun, and the full backend suite was then run again (see the summary). Two browser tests counted 30 problems in one topic, which now has 37; they read the count from the API instead.
+**Round before that.** It added the profile page, the teacher's columns for each measure, the learner's own questions listed apart, 128 new problems and 3,223 generated tests. In the first full backend run, 2 of 499 tests failed. One was a test from earlier work that required the interaction record not to keep the situation vector; the record now keeps it on purpose, because the profile shows it, so the test was changed to check the vector is stored and within −1 to 1. The other was the hidden-answer check catching the new "What Kind of Number?" problem, whose answer `"text"` is also the name of its input type; the answer became `"not a number"`. Both passed on rerun, and the full backend suite was then run again (see the summary). Two browser tests counted 30 problems in one topic, which now has 37; they read the count from the API instead.
 
 Not checked: real learners using the new interface, lessons, Learn panel or modes, or answering reflection questions; the AI-worded path with a real model (none is set up on this machine); browsers other than Chrome; and the exact window the Claude desktop app opens for a new-tab link. The built-in browser pane opens such links in the same tab, so the theme in a separate browser was tested with a fresh Playwright browser context instead.
 
@@ -100,6 +116,11 @@ All were contained: network access, DNS, writing to the root filesystem and sand
 
 | Bug | Found by |
 |---|---|
+| Partial credit for tests passed made the skill model expect more success than happened | Simulated students with known abilities |
+| Calibrating a problem's difficulty made every earlier result on it look stale, so hints ran the code again | Backend test |
+| Retrieval could lower the starting level for a recurring mistake | Backend test |
+| A hint shown before a first attempt still let that attempt calibrate difficulty as if solved alone | Reviewing the code |
+| The placement check crashed once it also set skill estimates, because a loop variable hid the answers | Backend test |
 | DSDA could reach level 5 under sustained failure | Policy test |
 | A hint on already-submitted code counted as a second graded attempt | Integration test |
 | A concurrent double click raised a database error for some clicks | Warning from the integration test |
@@ -131,11 +152,12 @@ All were contained: network access, DNS, writing to the root filesystem and sand
 
 ## Inspected by eye in the browser
 
-Latest round: Add question with the collapsed and opened list of previous questions (light at desktop, dark at phone width, open state kept across navigation), the Hidden tab's category summary, and the hint card with its concept line. Previous round: the profile in the dark theme at desktop and phone width (no sideways page scroll; the topic table scrolls inside its card), the teacher's class table, and the teacher's view of a student in both themes. Earlier: welcome, onboarding, home, learning path, problem library, the workspace through the whole hint ladder and the waiting state, and Add Question through the link result and review. Real keystrokes confirmed auto-indent after a colon, undo, and the find and replace panel.
+Latest round: the profile's "What you can solve" section (each skill's chance inside its range, bands, ready to learn next, mistakes that came back) and the plan card's chance. Earlier: Add question with the collapsed and opened list of previous questions (light at desktop, dark at phone width, open state kept across navigation), the Hidden tab's category summary, and the hint card with its concept line. Previous round: the profile in the dark theme at desktop and phone width (no sideways page scroll; the topic table scrolls inside its card), the teacher's class table, and the teacher's view of a student in both themes. Earlier: welcome, onboarding, home, learning path, problem library, the workspace through the whole hint ladder and the waiting state, and Add Question through the link result and review. Real keystrokes confirmed auto-indent after a colon, undo, and the find and replace panel.
 
 ## Not verified
 
 - **A real AI model.** No model was used in this work: `LLM_PROVIDER` is `none`, and the OpenAI key in `backend/.env` earlier returned `429 insufficient_quota`. Real hint wording, how often real text is rejected as a repeat, leak rates, latency and cost are unknown. Only adapters (mocked HTTP) and pipeline behaviour (scripted model) were tested.
+- **The skill model with real learners.** Its settings are reasoned, and it was checked only with simulated students. Whether its chances match real learners' results needs the replay described in [learner-model.md](learner-model.md#testing-it-on-real-data).
 - **Effectiveness with real learners.** No study has run, so there is no evidence the new hint ladder teaches better. No teacher has reviewed the hint text.
 - **The 128 new problems with learners.** Their wording, difficulty labels and generated tests were checked by the build, the sandbox and a sample read by hand, not by learners or teachers.
 - **`scripts/setup.sh` on a clean copy, and the whole stack in containers,** were not repeated after these changes. Only the backend install and the API image build were.

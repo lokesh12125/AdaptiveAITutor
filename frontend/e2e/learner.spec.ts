@@ -1057,6 +1057,8 @@ test("the profile shows what was done, the learning state of each topic, and how
   await typeCode(page, RIGHT_GREET);
   await page.getByTestId("submit").click();
   await expect(page.getByTestId("verdict")).toHaveAttribute("data-verdict", "accepted");
+  // The next step says how likely the learner is to solve it alone, from the skill model.
+  await expect(page.getByTestId("plan-chance")).toContainText(/\d+%/);
 
   // The workspace hides the main navigation to give the editor room, so start from the home page.
   await page.goto("/");
@@ -1079,6 +1081,13 @@ test("the profile shows what was done, the learning state of each topic, and how
   await expect(page.getByTestId("vector-table").getByRole("row")).toHaveCount(15);
   await expect(page.getByTestId("similar-summary")).toContainText("Last match");
 
+  // What the learner can solve, skill by skill: the problem's technique and the construct it used, each with a range.
+  const skills = page.getByTestId("skills-table");
+  await expect(skills.locator("[data-skill='tech.python-basics.first-programs']")).toContainText("First programs");
+  await expect(skills.locator("[data-skill='core.strings']")).toContainText(/\d+% \(\d+%–\d+%\)/);
+  await expect(skills.locator("[data-skill='habit.syntax']")).toContainText("Writing valid Python");
+  await expect(page.getByTestId("recurring-mistakes")).toContainText("No recurring mistakes");
+
   // The account menu leads to the same page.
   await page.goto("/");
   await page.getByRole("button", { name: "Account menu" }).click();
@@ -1098,6 +1107,7 @@ test("the teacher's table has a column for each measure, and a student's page sh
   await expect(page.getByTestId("profile-stats")).toBeVisible();
   await expect(page.getByTestId("state-matrix")).toBeVisible();
   await expect(page.getByRole("heading", { name: "How they have improved" })).toBeVisible();
+  await expect(page.getByTestId("skills-section")).toBeVisible();
 });
 
 test("Learn links from a problem open the topic's lesson, even in Practice mode", async ({ page }) => {

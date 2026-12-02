@@ -16,13 +16,23 @@ This explains the implemented system. The report sets the goals, the six agents 
 | Agent | Receives | Produces | Acts internally or visibly? |
 |---|---|---|---|
 | Diagnostic | Code, test results, earlier issues, the previous version of the code | Facts, possible misconceptions with confidence, a stable issue label, what changed since last time | Visible: a summary and details on request |
-| Cognitive State | Diagnosis, attempt and hint history with outcomes, repeated requests, time, self-report | Topic mastery range, and confusion, load, progress, or "unknown", each with its evidence | Mostly internal. Estimates are shown with explanations and can be hidden. |
+| Cognitive State | Diagnosis, attempt and hint history with outcomes, repeated requests, time, self-report | Topic mastery range; for each skill the problem uses, an ability estimate with a range, and the chance of solving this problem alone; confusion, load, progress, or "unknown", each with its evidence | Mostly internal. Estimates are shown with explanations and can be hidden. The profile shows what the learner can solve, skill by skill. |
 | Similar Learner Retrieval | A situation vector, and the approaches this learner already saw | What helped in similar situations, or "no reliable match" | Internal. One line if it changed the help. |
 | Adaptive Scaffolding | All of the above and hint history | Level, strategy, limits, timing, reason, then a validated hint | Visible: the hint, and why |
 | Reflection | Situation, hint, questions already asked, and the learner's own failing example, loop and technique | One question about the learner's own code, or nothing. Then a short reply to the answer that confirms, sharpens, or gives one small thing to try, without grading or giving the fix | Visible, sometimes. An unsure answer counts as confusion next time, and after a solve it earns one more problem of the same technique. |
-| Learning Planner | Mastery, prerequisites, dependence on hints, each topic's techniques in lesson order, first-try solves, reflection answers | Next step and why, and a route: this topic and the next ones forward. Easy problems technique by technique, then medium, then hard, then the next topic | Visible |
+| Learning Planner | Mastery, prerequisites, dependence on hints, each topic's techniques in lesson order, first-try solves, reflection answers, each problem's predicted chance of being solved alone | Next step and why, and a route: this topic and the next ones forward. Easy problems technique by technique, then medium, then hard, then the next topic. Within a technique, the problem nearest a 70% chance; practice the learner can already do is skipped | Visible, with the estimated chance |
 
 The student sees one tutor, not six messages. Each agent reads the learner's stored history from the database before it acts. See the table in [agents.md](agents.md).
+
+## How does the tutor know what a student can solve?
+
+Topic mastery alone cannot say whether a student will solve *this* problem. So the tutor also keeps an estimate per **skill**: the technique a problem practises (74 of them, such as running totals), the Python constructs its solution needs (22, such as loop boundaries or dictionaries, found by reading each reference solution), and three habits (valid syntax, unusual inputs, efficiency). Every problem is tagged with its skills automatically, and a teacher can override the tags.
+
+From these it predicts the chance of solving a problem alone, with a range that is wide until there is evidence. It needs no training data: it starts from the student's onboarding answer and each problem's difficulty label, and updates after every graded attempt.
+
+The diagnosis decides which skill takes the blame. An off-by-one answer lowers loop boundaries, not the technique. A syntax error only says something about writing valid Python. Problem difficulties are calibrated from students' first attempts, and mistakes that come back on different problems are remembered.
+
+DSDA uses this chance once it has enough evidence, and the planner aims for problems at about a 70% chance. The method, its checks with simulated students, and its limits are in [learner-model.md](learner-model.md).
 
 ## How does DSDA select help?
 
@@ -69,6 +79,8 @@ Beside every problem, a Learn panel explains what it is really asking, what goes
 
 Every learner has a **profile** page. It shows problems solved and started, acceptance rate, first-try solves, solves without hints, streaks, an activity calendar, solves by difficulty and milestones. Under "How you have improved" it compares the first and latest solved problems (submissions, hints and minutes per solve) and shows solves week by week. Knowledge checks remain the only measure of learning gain.
 
+**What you can solve** lists each skill with evidence: the chance on a typical problem inside its likely range, a band, solves alone and with help, and when it was last practised. It also shows the skills that are ready to learn next and any mistake that has come back on more than one problem.
+
 The **learning state** table has one row per topic and one column per measure the tutor uses: mastery with its likely range and band, the starting estimate, how much evidence it rests on, solves alone and with help, confidence, confusion, workload and progress. The profile also shows the latest **situation vector** (the 14 numbers retrieval compares, each with its meaning) and the last similar-situation match as counts and an outcome rate.
 
 Teachers see the same profile for any student in their class, and the class table has a column for each measure: solved, completion, mastery, topics, confidence, confusion, workload, progress, first try, submissions per solve, hints per solve, streak, last active and flags. Similar learners appear only as counts, never as names or code.
@@ -108,6 +120,8 @@ See [evaluation.md](evaluation.md). In short: learning gain comes from separate 
 **Why not one big prompt?** A prompt cannot guarantee a policy. Here the decision is inspectable code, testable without a model, and the model cannot override it.
 
 **Where is the novelty?** Combining continuous state, retrieval of what helped, and an explicit help policy in one cycle. That claim needs checking against multi-agent tutoring literature, which the report's survey lacks.
+
+**Is the skill model trained on data?** No. Its settings are reasoned and were checked with simulated students whose abilities were known. That check found a bias, which was fixed. Fitting the settings needs real attempt sequences, from the pilot or a public dataset.
 
 **Is cognitive load really measured?** No. It is estimated from behaviour, needs more than one signal, and is reported as an estimate.
 

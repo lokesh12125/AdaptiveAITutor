@@ -14,6 +14,7 @@ Every agent reads the learner's real history before producing output. `tutoring/
 | Previous hints, levels, strategies | `hints` |
 | Previous learner responses | `hints.helpful`, `hints.outcome`, `reflections.answer`, `interaction_records.learner_input` |
 | Previous cognitive estimates | `interaction_records.cognitive`, `learner_state_snapshots` |
+| Skill estimates, the evidence behind each, mistakes seen across problems | `learner_skill_states`, `skill_observations`, `learner_misconceptions` |
 | Previous retrieval results | `interaction_records.retrieval` |
 | Previous DSDA decisions, policy version | `interaction_records.decision`, `policy_version` |
 | Active working time | `interaction_records.active_seconds` |
@@ -21,7 +22,7 @@ Every agent reads the learner's real history before producing output. `tutoring/
 | Agent | Technique | Uses an LLM? | Student sees |
 |---|---|---|---|
 | Diagnostic | Runner output, test comparison, AST analysis | Only when rules are unsure, and it can only add an inference | Summary, facts, possible cause |
-| Cognitive State | Weighted BKT, rule scores with evidence | No | Estimates, on request |
+| Cognitive State | Weighted BKT per topic, a per-skill ability model, rule scores with evidence | No | Estimates, on request, and the profile |
 | Similar Learner Retrieval | Cosine search, then re-ranking and aggregation | No | One line, only when it changed the help |
 | Adaptive Scaffolding | DSDA rules, templates or LLM wording, a validator | Wording only | The hint and why |
 | Reflection | Rules with templates | Optional rewording | One question, sometimes |
@@ -56,7 +57,7 @@ The diagnostic also reads any question and selected lines, through `questions.py
 ## 2. Cognitive State (`cognitive.py`, method `cs-1.2`)
 
 **In:** prior topic state, the verdict and issue, earlier graded attempts, hint history and outcomes, requests on this exact code, hints marked not helpful, the comparison with the previous version, active time, current or most recent self-report.
-**Out:** `mastery {value, low, high, band, evidence_weight, updated, explanation}`, `confidence`, `confusion`, `cognitive_load`, `progress`, each with evidence lines, plus `state_version`, `method_version` and `timestamp`.
+**Out:** `mastery {value, low, high, band, evidence_weight, updated, explanation}`, `confidence`, `confusion`, `cognitive_load`, `progress`, each with evidence lines, plus `state_version`, `method_version` and `timestamp`. Also `skills`: the chance of solving this problem alone before and after the attempt, its 80% range and evidence, which skills changed and why, which skill the diagnosis blamed, and any mistake seen on another problem.
 
 | Estimate | Method | Unknown when |
 |---|---|---|
@@ -65,6 +66,8 @@ The diagnostic also reads any question and selected lines, through `questions.py
 | Confusion | Two independent signals for "high": repeated issue, unhelpful hint, shifting errors, saying they are stuck, asking 3 or more times on the same code, marking a hint not helpful | Single failure with no history |
 | Cognitive load | Two signals for "high": long time, 3 or more hints, repeated zero scores, saying it feels like a lot. Time alone reaches "moderate" at most. | No time or attempts recorded |
 | Progress | Trend in tests passed on the same measure, or getting further than before. Unchanged code is no evidence either way. | Nothing comparable yet |
+
+**Skills (method `sk-1.0`).** Alongside topic BKT, every graded attempt updates a belief per skill: the problem's technique, the Python constructs its solution needs, and three habits (valid syntax, unusual inputs, efficiency). Each belief is a mean and a standard deviation. The chance of solving a problem is σ(Σ weight × ability − difficulty), with a range from the uncertainty. The diagnosis decides which skill takes the blame for a failure. Problem difficulties are calibrated from consenting learners' first attempts. Mistakes are counted across problems. See [learner-model.md](learner-model.md).
 
 These are behavioural estimates, and the UI says so. They are not medical or psychological findings, and they have not been validated against an external measure.
 
@@ -102,8 +105,8 @@ Asks after a solve, or after 3 failed attempts. Defers when load is high. Skips 
 
 ## 6. Learning Planner (`planner.py`)
 
-**In:** unit mastery and evidence, prerequisites, each topic's techniques in lesson order, each problem's technique, difficulty, solved and attempted state and whether it was solved fluently (first graded submission, no hint before it), current problem, attempts, hint level, goal, experience.
-**Out:** `action`, `title`, `reason`, `reason_codes`, problem and unit, `keep_current_active`, `alternatives[]`, `route[]` (the current topic and up to 3 ahead, each with a status).
+**In:** unit mastery and evidence, prerequisites, each topic's techniques in lesson order, each problem's technique, difficulty, solved and attempted state and whether it was solved fluently (first graded submission, no hint before it), the skill model's chance of solving each problem alone and the evidence behind its technique, current problem, attempts, hint level, goal, experience.
+**Out:** `action`, `title`, `reason`, `reason_codes`, problem and unit, `keep_current_active`, `alternatives[]`, `route[]` (the current topic and up to 3 ahead, each with a status), `predicted_success` (the chance of solving the recommended problem alone, when known).
 
 | Situation | Recommendation | Code |
 |---|---|---|
@@ -113,10 +116,13 @@ Asks after a solve, or after 3 failed attempts. Defers when load is high. Skips 
 | Solved, technique needs a second problem at easy | One more of the same technique | `CONSOLIDATE_TECHNIQUE` |
 | Solved, technique practised (2 solves, or 1 on the first try without hints) | The next technique in the lesson, same level | `NEXT_TECHNIQUE` |
 | Every technique practised at this level | The first technique at the next difficulty | `STEP_UP_DIFFICULTY` |
+| Every unsolved problem of a technique at this level predicted at 85% or more, with technique evidence of 2.0 or more | Counted as practised, so the plan moves on | `NEXT_TECHNIQUE` |
 | Secure: mastery ≥ 0.75, 2 or more independent solves, evidence ≥ 2.5 | Harder problem, or the next topic forward | `READY_HARDER`, `READY_NEXT_UNIT` |
 | Reflection answer unsure after a solve, while the plan was moving on | One more of the same technique before moving on | `REFLECTION_UNSURE` |
 | Home, with work in a topic | Continue that topic's sequence | `CONTINUE_TOPIC` |
 | New learner | The first exercise, or a topic matching their goal | `FIRST_EXERCISE`, `NEXT_IN_PATH` |
+
+Within a technique and level, the planner picks the problem whose predicted chance of solving it alone is nearest 70%: hard enough to learn from, likely enough to succeed. With no prediction it keeps the lesson order.
 
 The next topic is the next one forward from where the learner works. An earlier topic comes back only when it has work in it and is not yet secure, and a weak prerequisite holds a topic back only while it still has problems to practise. A held-back topic also holds back the topics that build on it, so the planner never jumps past it. The route is a preview in course order, so it always shows the topic after the current one, even while the current one is not secure. Home and the plan after a submission use the same rules. Every recommendation comes with its reason, and all topics stay open.
 

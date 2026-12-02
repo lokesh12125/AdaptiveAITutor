@@ -32,6 +32,7 @@ from .models import (
     ProblemSolution,
     ProblemTest,
     Recommendation,
+    Skill,
     StateSnapshot,
     SurveyResponse,
     TopicState,
@@ -39,6 +40,7 @@ from .models import (
     User,
 )
 from .test_categories import primary
+from .tutoring import skills as skill_model
 from .tutoring.retrieval import situation_vector, store
 
 DIFFICULTY_SCORE = {"easy": 0.25, "medium": 0.5, "hard": 0.8}
@@ -76,6 +78,14 @@ def load_guides() -> dict[str, Any]:
     return guides
 
 
+def load_skill_map() -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    """The skill catalogue and each problem's skills, from scripts/skills/build_skill_map.py."""
+    root: Path = settings.content_path
+    catalogue = yaml.safe_load((root / "skills.yaml").read_text()) if (root / "skills.yaml").exists() else []
+    mapping = yaml.safe_load((root / "problem_skills.yaml").read_text()) if (root / "problem_skills.yaml").exists() else {}
+    return catalogue or [], mapping or {}
+
+
 def load_patterns() -> dict[str, str]:
     path = settings.content_path / "problems" / "patterns.yaml"
     return yaml.safe_load(path.read_text()) if path.exists() else {}
@@ -103,6 +113,7 @@ def normalise_test(raw: dict[str, Any], mode: str) -> dict[str, Any]:
 def seed_content() -> dict[str, int]:
     units, problems, solutions = load_content_files()
     guides, patterns = load_guides(), load_patterns()
+    skill_catalogue, problem_skills = load_skill_map()
     extra_path = settings.content_path / "problems" / "extra_tests.yaml"
     extra_tests = yaml.safe_load(extra_path.read_text()) if extra_path.exists() else {}
     with session_scope() as db:
@@ -115,6 +126,12 @@ def seed_content() -> dict[str, int]:
             db.add(row)
         db.flush()
         seed_playground(db)
+        for skill in skill_catalogue:
+            row = db.get(Skill, skill["id"]) or Skill(id=skill["id"])
+            row.name, row.kind, row.unit_id, row.description, row.prerequisites, row.order_index = (
+                skill["name"], skill["kind"], skill.get("unit"), skill.get("description") or "", skill.get("prerequisites") or [], skill.get("order", 0),
+            )
+            db.add(row)
         db.flush()
         unit_order = {u["id"]: u["order"] for u in units}
         counters: dict[str, int] = {}
@@ -131,6 +148,9 @@ def seed_content() -> dict[str, int]:
             row.description, row.starter_code, row.function_name, row.prelude = raw["description"].strip(), raw["starter_code"], raw.get("function_name"), raw.get("prelude")
             row.per_test_seconds = float(raw.get("per_test_seconds", 2.0))
             row.pattern = raw.get("pattern") or patterns.get(slug)
+            row.skills = problem_skills.get(slug) or []
+            if row.rating is None:  # a difficulty already calibrated by learners is kept when content is reseeded
+                row.rating = skill_model.item_prior(raw.get("difficulty"))
             row.constraints = raw.get("constraints")
             row.source_type, row.source_name, row.source_note = source.get("type", "curriculum"), source.get("name"), source.get("note")
             row.recommended_first = bool(raw.get("recommended_first", False))

@@ -193,6 +193,8 @@ class CognitiveOutput(BaseModel):
     state_version: int = 0
     method_version: str = "cs-1.0"
     timestamp: str = ""
+    # The skill model's view of this attempt (app/tutoring/skills.py): predicted chance on this problem, what changed and why.
+    skills: dict[str, Any] | None = None
 
 
 class RetrievalOutput(BaseModel):
@@ -287,3 +289,4 @@ class PlanOutput(BaseModel):
     keep_current_active: bool = True
     alternatives: list[dict] = Field(default_factory=list)
     route: list[dict] = Field(default_factory=list)  # where the learner is now, then up to three topics ahead
+    predicted_success: float | None = None  # the skill model's chance of solving the recommended problem alone

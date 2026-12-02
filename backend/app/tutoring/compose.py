@@ -105,6 +105,13 @@ def _why_details(decision: dict[str, Any], diag: dict[str, Any], cog: dict[str, 
         items.append({"label": "Concept", "value": known.get("concept") or ""})
         if len(known.get("evidence") or []) > 1:
             items.append({"label": "Based on", "value": " ".join(known["evidence"][:3])})
+    skills = cog.get("skills") or {}
+    if evidence.get("mastery_source") == "skills" and skills.get("predicted") is not None:
+        low, high = round((skills.get("low") or 0) * 100), round((skills.get("high") or 0) * 100)
+        items.append({"label": "Chance of solving this alone", "value": f"About {round(skills['predicted'] * 100)}% (likely between {low}% and {high}%), from your earlier work on the skills it uses."})
+    if evidence.get("recurring_issue"):
+        others = evidence.get("recurring_problems") or 1
+        items.append({"label": "Seen before", "value": f"The same kind of mistake happened on {others} other problem{'s' if others != 1 else ''}."})
     if retrieval and retrieval.get("reliable") and decision.get("used_retrieval"):
         source = "demo records" if retrieval.get("provenance") in ("synthetic", "mixed") else "past learners"
         items.append({"label": "Similar situations", "value": f"{retrieval.get('support')} cases from {source}. This suggests, but does not prove, what may help."})
@@ -188,10 +195,12 @@ def tutor_response(state: dict[str, Any], run: PipelineRun, hint_row: Hint | Non
         "plan": {
             "action": plan["action"], "title": plan["title"], "reason": plan["reason"], "problem_id": plan.get("problem_id"), "problem_title": plan.get("problem_title"),
             "unit_id": plan.get("unit_id"), "unit_title": plan.get("unit_title"), "keep_current_active": plan.get("keep_current_active", True), "alternatives": plan.get("alternatives", []),
-            "route": plan.get("route", []),
+            "route": plan.get("route", []), "predicted_success": plan.get("predicted_success"),
         },
         "estimates": {
             "unit_id": cog["unit_id"], "mastery_low": mastery["low"], "mastery_high": mastery["high"], "mastery_band": mastery["band"], "mastery_note": mastery["explanation"],
+            "problem_chance": (cog.get("skills") or {}).get("predicted"), "problem_chance_low": (cog.get("skills") or {}).get("low"),
+            "problem_chance_high": (cog.get("skills") or {}).get("high"), "skills_note": (cog.get("skills") or {}).get("explanation"),
             "progress": cog.get("progress"), "progress_notes": cog.get("progress_evidence", []), "confusion": cog.get("confusion"), "confusion_notes": cog.get("confusion_evidence", []),
             "load": cog.get("cognitive_load"), "load_notes": cog.get("load_evidence", []), "confidence": cog.get("confidence"),
         },

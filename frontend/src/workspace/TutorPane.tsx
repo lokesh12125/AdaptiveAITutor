@@ -280,6 +280,9 @@ export function TutorPane(props: {
               <h3>Suggested next step</h3>
               <p><strong>{plan.title}</strong></p>
               <p className="subtle" style={{ color: "var(--text-2)" }}>{plan.reason}</p>
+              {typeof plan.predicted_success === "number" && plan.problem_id && (
+                <p className="subtle" data-testid="plan-chance">Estimated chance of solving it on your own: <strong>{Math.round(plan.predicted_success * 100)}%</strong></p>
+              )}
               <RouteLine route={plan.route} />
               <div className="row">
                 {plan.problem_id && <Link className="btn btn-small btn-primary" to={`/problems/${plan.problem_id}`}>Go to {plan.problem_title ?? "problem"}</Link>}

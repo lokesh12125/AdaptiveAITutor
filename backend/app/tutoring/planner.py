@@ -50,6 +50,8 @@ class ProblemView:
     recommended_first: bool = False
     pattern: str | None = None
     fluent: bool = False  # solved on the first graded attempt, with no hint shown before it
+    predicted: float | None = None  # the skill model's chance of solving it alone (app/tutoring/skills.py)
+    technique_evidence: float = 0.0  # evidence behind the learner's estimate for this problem's technique
 
 
 @dataclass
@@ -89,9 +91,12 @@ def _pick(data: PlannerInput, unit_id: str, exclude: str | None, target_difficul
     unit = _unit(data, unit_id)
     order = {name: i for i, name in enumerate(unit.patterns if unit else [])}
     position = _position(data)
+    target = POLICY["target_success"]
     candidates.sort(key=lambda p: (
         0 if pattern is None or p.pattern == pattern else 1,
         abs(_rank(p) - target_difficulty) if target_difficulty is not None else _rank(p),
+        # Within the chosen technique and level: the problem this learner is most likely to solve with some effort.
+        round(abs(p.predicted - target), 2) if p.predicted is not None else 0.0,
         p.attempted,
         order.get(p.pattern or "", len(order)),
         position[p.id],
@@ -111,6 +116,13 @@ def _fluent_solve(data: PlannerInput, unit_id: str, pattern: str | None, level: 
     return any(p.unit_id == unit_id and p.solved and p.fluent and p.pattern == pattern and _rank(p) == level for p in data.problems)
 
 
+def _already_able(data: PlannerInput, unit_id: str, pattern: str | None, level: int) -> bool:
+    """The skill model says this learner can already do this technique at this level: every unsolved problem there is
+    predicted to be solved alone, and the technique's own estimate rests on enough evidence. Practice there is skipped."""
+    left = [p for p in data.problems if p.unit_id == unit_id and not p.solved and p.pattern == pattern and _rank(p) == level]
+    return bool(left) and all(p.predicted is not None and p.predicted >= POLICY["skip_success"] and p.technique_evidence >= POLICY["skip_min_evidence"] for p in left)
+
+
 def _sequence_next(data: PlannerInput, unit: UnitView, exclude: str | None) -> tuple[ProblemView | None, str, str | None]:
     """The next step in the topic's teaching sequence: (problem, what kind of step it is, its technique).
 
@@ -122,7 +134,8 @@ def _sequence_next(data: PlannerInput, unit: UnitView, exclude: str | None) -> t
     for level in (0, 1, 2):
         needed = 2 if level == 0 else 1
         for pattern in patterns:
-            practised = _solved_count(data, unit.id, pattern, level) >= needed or _fluent_solve(data, unit.id, pattern, level)
+            practised = (_solved_count(data, unit.id, pattern, level) >= needed or _fluent_solve(data, unit.id, pattern, level)
+                         or _already_able(data, unit.id, pattern, level))
             if not practised and _has_unsolved(data, unit.id, pattern, level):
                 problem = _pick(data, unit.id, exclude, target_difficulty=level, pattern=pattern)
                 if problem and problem.pattern == pattern and _rank(problem) == level:
@@ -226,7 +239,8 @@ def _alt(action: str, title: str, unit: UnitView | None = None, problem: Problem
 
 
 def _out(data: PlannerInput, here: UnitView | None, **fields: Any) -> PlanOutput:
-    return PlanOutput(**fields, route=_route(data, here))
+    chosen = next((p for p in data.problems if p.id == fields.get("problem_id")), None)
+    return PlanOutput(**fields, route=_route(data, here), predicted_success=chosen.predicted if chosen else None)
 
 
 def _step_in_topic(data: PlannerInput, unit: UnitView, current: ProblemView | None, intro: str) -> PlanOutput | None:
