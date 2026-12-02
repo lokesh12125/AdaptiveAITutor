@@ -1,0 +1,98 @@
+[
+  {
+    "topic": "Operating Systems", "difficulty": "medium", "max_marks": 10,
+    "text": "What is a deadlock in operating systems? Explain the four necessary conditions and one way to handle deadlocks.",
+    "reference_answer": "A deadlock is a state in which a set of processes is blocked forever because each process holds at least one resource and waits for a resource held by another process in the set. Four conditions must hold at the same time (Coffman conditions): mutual exclusion (a resource can be used by only one process at a time), hold and wait (a process holds resources while requesting more), no preemption (resources cannot be forcibly taken away), and circular wait (a closed chain of processes, each waiting for the next). Deadlocks can be prevented by breaking one condition (for example imposing a global ordering on resource requests to remove circular wait), avoided with the Banker's algorithm, or detected and recovered from by killing a process or preempting resources.",
+    "key_points": ["Processes blocked forever, each holding a resource and waiting for another", "Mutual exclusion", "Hold and wait", "No preemption", "Circular wait", "A handling strategy: prevention, avoidance (Banker's algorithm) or detection and recovery"]
+  },
+  {
+    "topic": "Operating Systems", "difficulty": "easy", "max_marks": 5,
+    "text": "What is the difference between a process and a thread?",
+    "reference_answer": "A process is an independent program in execution with its own address space, memory, file handles and resources. A thread is the smallest unit of execution inside a process; threads of the same process share its address space and resources but each has its own stack, registers and program counter. Creating and switching threads is cheaper than processes, and threads communicate through shared memory, which requires synchronisation; processes are isolated, so a crash in one does not affect others, and they communicate through inter-process communication.",
+    "key_points": ["Process has its own address space and resources", "Threads share the process's memory and resources", "Each thread has its own stack, registers and program counter", "Threads are lighter to create and switch", "Isolation versus shared memory trade-off"]
+  },
+  {
+    "topic": "Database Management Systems", "difficulty": "medium", "max_marks": 10,
+    "text": "Explain the ACID properties of a database transaction with an example.",
+    "reference_answer": "ACID describes the guarantees of a reliable transaction. Atomicity: all operations of the transaction succeed or none do; a failure rolls everything back. Consistency: a transaction moves the database from one valid state to another, respecting constraints. Isolation: concurrent transactions do not see each other's intermediate states; the result is as if they ran in some serial order (controlled by isolation levels). Durability: once committed, changes survive crashes, usually through write-ahead logs. Example: transferring 100 from account A to B debits A and credits B; atomicity ensures both or neither happen, consistency keeps the total balance unchanged, isolation stops another transaction from seeing the money missing from both, and durability keeps the transfer after a power failure.",
+    "key_points": ["Atomicity: all or nothing, rollback on failure", "Consistency: valid state to valid state, constraints hold", "Isolation: concurrent transactions do not interfere", "Durability: committed changes survive crashes", "A concrete example such as a bank transfer"]
+  },
+  {
+    "topic": "Database Management Systems", "difficulty": "medium", "max_marks": 10,
+    "text": "What is normalization? Explain 1NF, 2NF and 3NF.",
+    "reference_answer": "Normalization is organising tables to reduce redundancy and avoid update, insert and delete anomalies, by splitting data into related tables based on functional dependencies. First normal form (1NF): every column holds atomic values and there are no repeating groups. Second normal form (2NF): the table is in 1NF and every non-key attribute depends on the whole primary key, so there are no partial dependencies on part of a composite key. Third normal form (3NF): the table is in 2NF and no non-key attribute depends on another non-key attribute, so there are no transitive dependencies. Normalization trades some read performance (more joins) for data integrity.",
+    "key_points": ["Purpose: reduce redundancy and anomalies", "1NF: atomic values, no repeating groups", "2NF: no partial dependency on part of a composite key", "3NF: no transitive dependency between non-key attributes", "Trade-off: more joins"]
+  },
+  {
+    "topic": "Database Management Systems", "difficulty": "easy", "max_marks": 5,
+    "text": "What is the difference between DELETE, TRUNCATE and DROP in SQL?",
+    "reference_answer": "DELETE is a DML command that removes selected rows (with an optional WHERE clause), logs each row, fires triggers and can be rolled back. TRUNCATE removes all rows from a table at once, is much faster because it deallocates data pages, usually resets identity counters, does not fire row triggers, and keeps the table structure. DROP removes the whole table, including its structure, indexes and constraints, from the database.",
+    "key_points": ["DELETE removes chosen rows, supports WHERE, can be rolled back", "TRUNCATE removes all rows quickly and keeps the structure", "DROP removes the table definition entirely", "Logging or performance difference"]
+  },
+  {
+    "topic": "Object-Oriented Programming", "difficulty": "easy", "max_marks": 10,
+    "text": "Explain the four pillars of object-oriented programming with examples.",
+    "reference_answer": "Encapsulation bundles data and the methods that operate on it in a class and restricts direct access, for example private fields with getters and setters in a BankAccount class. Abstraction exposes only essential behaviour and hides implementation details, for example an interface Shape with an area() method. Inheritance lets a class reuse and extend another class, for example a Car class inheriting from Vehicle. Polymorphism lets the same interface behave differently for different types, through method overriding (runtime) or overloading (compile time), for example calling area() on a Circle or a Square.",
+    "key_points": ["Encapsulation: data hiding with access control", "Abstraction: expose what, hide how", "Inheritance: reuse and extend a parent class", "Polymorphism: overriding and overloading", "Examples for each pillar"]
+  },
+  {
+    "topic": "Object-Oriented Programming", "difficulty": "medium", "max_marks": 5,
+    "text": "What is the difference between an abstract class and an interface?",
+    "reference_answer": "An abstract class can have both abstract and concrete methods, instance fields, constructors and any access modifiers; a class can extend only one abstract class. An interface defines a contract of methods (in modern Java it can also have default and static methods but no instance state); a class can implement many interfaces. Use an abstract class to share code and state among closely related classes, and an interface to define a capability that unrelated classes can provide.",
+    "key_points": ["Abstract class can hold state and implemented methods", "Interface defines a contract without instance state", "Single inheritance of classes versus multiple interfaces", "When to use each"]
+  },
+  {
+    "topic": "Data Structures & Algorithms", "difficulty": "medium", "max_marks": 10,
+    "text": "How does a hash map work internally? How are collisions handled?",
+    "reference_answer": "A hash map stores key-value pairs in an array of buckets. A hash function converts the key into an index; lookups, inserts and deletes are O(1) on average. A collision happens when two keys map to the same bucket. Separate chaining stores colliding entries in a list (or a balanced tree, as Java does for long chains) at that bucket; open addressing probes other slots (linear probing, quadratic probing or double hashing). When the load factor passes a threshold the table is resized and entries are rehashed. In the worst case, with many collisions, operations degrade to O(n).",
+    "key_points": ["Array of buckets indexed by a hash function", "Average O(1) operations", "Collisions: separate chaining", "Collisions: open addressing (probing)", "Load factor and rehashing", "Worst case O(n)"]
+  },
+  {
+    "topic": "Data Structures & Algorithms", "difficulty": "easy", "max_marks": 5,
+    "text": "What is the difference between a stack and a queue? Give a real use of each.",
+    "reference_answer": "A stack is a last-in, first-out (LIFO) structure: push and pop happen at the same end, as in function call stacks, undo operations or matching brackets. A queue is first-in, first-out (FIFO): elements join at the rear and leave from the front, as in print queues, CPU scheduling or breadth-first search. Both support their main operations in O(1).",
+    "key_points": ["Stack is LIFO", "Queue is FIFO", "A real use of a stack", "A real use of a queue"]
+  },
+  {
+    "topic": "Data Structures & Algorithms", "difficulty": "hard", "max_marks": 10,
+    "text": "Compare merge sort and quick sort in terms of time complexity, space and stability. When would you choose each?",
+    "reference_answer": "Merge sort divides the array in half, sorts each half and merges them; it runs in O(n log n) in every case, needs O(n) extra space for arrays, and is stable. Quick sort picks a pivot, partitions elements around it and recurses; it averages O(n log n) with excellent cache behaviour and O(log n) stack space, but degrades to O(n^2) with bad pivots (mitigated by random or median-of-three pivots) and is not stable. Choose merge sort when stability or guaranteed worst-case time matters, or for linked lists and external sorting; choose quick sort for in-memory arrays where average speed and low memory matter.",
+    "key_points": ["Merge sort O(n log n) in all cases", "Merge sort needs O(n) extra space and is stable", "Quick sort average O(n log n), worst O(n^2)", "Quick sort in-place and not stable", "Pivot choice mitigates the worst case", "When to choose each"]
+  },
+  {
+    "topic": "Computer Networks", "difficulty": "easy", "max_marks": 10,
+    "text": "What is the difference between TCP and UDP? Give one application suited to each.",
+    "reference_answer": "TCP is connection-oriented: it sets up a connection with a three-way handshake and guarantees reliable, ordered delivery using acknowledgements, retransmission, flow control and congestion control. UDP is connectionless: it sends independent datagrams with no delivery or ordering guarantees and a smaller header, so it has lower latency and overhead. TCP suits web pages, email and file transfer, where every byte matters; UDP suits video calls, online games, live streaming and DNS, where speed matters more than occasional loss.",
+    "key_points": ["TCP is connection-oriented with a three-way handshake", "TCP guarantees reliable ordered delivery", "UDP is connectionless with no guarantees", "UDP has lower latency and overhead", "Suitable applications for each"]
+  },
+  {
+    "topic": "Computer Networks", "difficulty": "medium", "max_marks": 10,
+    "text": "Explain what happens when you type a URL into the browser and press Enter.",
+    "reference_answer": "The browser parses the URL and checks its caches. It resolves the domain name to an IP address through DNS (browser, OS and resolver caches, then recursive queries to root, TLD and authoritative servers). It opens a TCP connection to the server (three-way handshake) and, for HTTPS, performs a TLS handshake to agree keys and verify the certificate. It sends an HTTP request; the server (often behind a load balancer) processes it and returns a response with a status code, headers and HTML. The browser parses the HTML, builds the DOM and CSSOM, fetches further resources such as CSS, JavaScript and images, runs scripts, and lays out and paints the page.",
+    "key_points": ["DNS resolution of the domain to an IP address", "TCP connection (three-way handshake)", "TLS handshake for HTTPS", "HTTP request and server response", "Browser parses, fetches resources and renders the page"]
+  },
+  {
+    "topic": "System Design", "difficulty": "hard", "max_marks": 10,
+    "text": "How would you design a URL shortening service like a tiny-link generator? Cover the key components and scaling concerns.",
+    "reference_answer": "Core API: create a short code for a long URL and redirect a short code to the long URL. Generate codes with a base62 encoding of a unique ID (from a database sequence or a distributed ID generator) or a hash with collision checks; about 7 base62 characters give trillions of codes. Store mappings in a key-value or NoSQL store keyed by the code. Redirects are read-heavy, so put a cache such as Redis in front of the store and use HTTP 301/302 redirects. Scale with stateless application servers behind a load balancer, database replication or sharding by code, and analytics written asynchronously through a queue. Also handle custom aliases, expiry, rate limiting and abuse.",
+    "key_points": ["Short code generation (base62 of unique ID or hashing)", "Key-value storage of code to URL", "Read-heavy: caching layer", "Redirect with HTTP 301/302", "Horizontal scaling: load balancer, sharding or replication", "Extras: expiry, analytics, rate limiting"]
+  },
+  {
+    "topic": "Software Engineering", "difficulty": "easy", "max_marks": 5,
+    "text": "What is the difference between unit testing and integration testing?",
+    "reference_answer": "Unit testing checks the smallest pieces of code, such as a single function or class, in isolation, usually with dependencies replaced by mocks or stubs; unit tests are fast and pinpoint failures. Integration testing checks that several components work together, for example a service with its real database or an API with its downstream calls, catching interface and configuration problems that unit tests miss. A healthy test suite has many unit tests and fewer, broader integration tests.",
+    "key_points": ["Unit tests check one unit in isolation", "Dependencies mocked or stubbed in unit tests", "Integration tests check components working together", "Speed and scope trade-off"]
+  },
+  {
+    "topic": "HR & Behavioural", "difficulty": "easy", "max_marks": 10,
+    "text": "Tell me about a time you faced a conflict in a team project and how you resolved it.",
+    "reference_answer": "A strong answer follows the STAR structure. Situation: briefly describe the project and the conflict, for example a disagreement on the technology choice two weeks before a deadline. Task: your responsibility in resolving it. Action: the specific steps you took, such as listening to each side, focusing on the shared goal, comparing options with data or a quick prototype, and agreeing on a decision and owner. Result: a measurable outcome (delivered on time, improved collaboration) and what you learned. It should show ownership, empathy and communication rather than blaming others.",
+    "key_points": ["Clear situation and context", "The candidate's own role or task", "Specific actions taken to resolve the conflict", "A concrete result or outcome", "Reflection or learning without blaming others"]
+  },
+  {
+    "topic": "Operating Systems", "difficulty": "medium", "max_marks": 10,
+    "text": "What is virtual memory and how does paging work?",
+    "reference_answer": "Virtual memory gives each process its own large, contiguous address space that is mapped onto physical memory and disk, so programs can be larger than RAM and are isolated from each other. With paging, virtual memory is divided into fixed-size pages and physical memory into frames of the same size. A page table maps each virtual page to a frame; the MMU translates addresses, with a TLB caching recent translations. If a page is not in memory, a page fault occurs and the OS loads it from disk, evicting another page using a replacement policy such as LRU. Too many page faults lead to thrashing.",
+    "key_points": ["Each process gets its own virtual address space", "Pages and frames of fixed size", "Page table maps pages to frames (MMU, TLB)", "Page faults load pages from disk", "Page replacement policy such as LRU", "Thrashing"]
+  }
+]

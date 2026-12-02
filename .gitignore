@@ -58,6 +58,21 @@ experiments/output/
 *.log
 logs/
 
+# ===== Database =====
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+data/explaingrade.db*
+
+# ===== Uploads & Reports =====
+data/uploads/
+data/reports/
+data/vector_store/
+data/.jwt_secret
+data/initial_admin_password.txt
+
 # ===== Misc =====
 .agents/
 .gemini/

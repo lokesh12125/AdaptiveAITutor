@@ -1,0 +1,10 @@
+{
+  "name": "ExplainGrade — AI placement prep",
+  "short_name": "ExplainGrade",
+  "description": "Practise interview answers and get examiner-style AI feedback.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0d17",
+  "theme_color": "#0b0d17",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

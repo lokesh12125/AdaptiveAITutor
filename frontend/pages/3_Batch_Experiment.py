@@ -1,247 +1,221 @@
+"""
+frontend/pages/3_Batch_Experiment.py
+------------------------------------
+Batch evaluation with progress tracking, analytics, and export.
+"""
+import sys as _sys
+from pathlib import Path as _Path
+_root = str(_Path(__file__).resolve().parent.parent.parent)
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+
+
+import json
+
 import streamlit as st
 import pandas as pd
-from pathlib import Path
-from frontend.utils import extract_uploaded_text_and_pages, safe_evaluate_answer
-from frontend.components.ui import card_open, card_close, muted_label, render_file_row, metric_card
 
-import os
+from frontend.components.ui import (
+    styled_card,
+    kpi_card,
+    render_evaluation_result,
+)
 
-left_hero, right_hero = st.columns([2.5, 1], gap="large")
+from frontend.api import BACKEND
+from frontend.api import api
+from frontend.components.jobs import job_panel, start_job
 
-with left_hero:
-    st.markdown("<h1 style='margin-bottom: 0;'>Batch Experiment</h1>", unsafe_allow_html=True)
+
+def render() -> None:
     st.markdown(
         """
-        <p style='color: var(--subtext); font-size: 1.05rem; margin-top: 10px; line-height: 1.6;'>
-            Scale your evaluation seamlessly. Grade hundreds of answers in a single run.
-            <br><br>
-            <strong>Supported Formats:</strong>
-            <ul style='color: var(--subtext); font-size: 0.95rem; margin-top: 4px;'>
-                <li><strong>CSV Dataset:</strong> Upload a file with 'Question', 'Model Answer', 'Student Answer', and 'Rubric' columns.</li>
-                <li><strong>Multiple Files:</strong> Upload multiple PDFs/images. (Requires setting global parameters below).</li>
-            </ul>
-        </p>
-        """, 
-        unsafe_allow_html=True
+        <div class="hero" style="padding: 24px 32px;">
+            <div class="hero-kicker">Batch Processing</div>
+            <h1 style="font-size: 1.8rem;">📦 Batch Experiment</h1>
+            <p>Evaluate the built-in dataset or upload custom records for batch evaluation with analytics and visualization.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
-with right_hero:
-    image_path = os.path.join(os.path.dirname(__file__), "..", "assets", "batch_eval.png")
-    if os.path.exists(image_path):
-        st.image(image_path, use_container_width=True)
+    tab1, tab2 = st.tabs(["📊 Built-in Dataset", "📤 Custom Upload"])
 
-def build_batch_error_row(file_name: str, message: str) -> dict[str, object]:
-    return {
-        "File Name": file_name,
-        "Score": None,
-        "Status": "Failed",
-        "Feedback": message,
-    }
+    with tab1:
+        _render_builtin_dataset()
 
-def evaluate_batch_text(
-    file_name: str,
-    question: str,
-    model_answer: str,
-    student_answer: str,
-    rubric: str,
-) -> dict[str, object]:
-    if not student_answer.strip():
-        return build_batch_error_row(file_name, "No text extracted from file.")
+    with tab2:
+        _render_custom_upload()
 
-    result = safe_evaluate_answer(
-        question=question,
-        model_answer=model_answer,
-        student_answer=student_answer,
-        rubric=rubric,
-        api_key=st.session_state.get("api_key"),
-    )
-    if "error" in result:
-        return build_batch_error_row(file_name, result["error"])
+    job_panel("batch_job", _show_job_results)
 
-    scores = result["scores"]
-    feedback = result["feedback"]
-    return {
-        "File Name": file_name,
-        "Score": scores.get("final_score"),
-        "Status": "Completed",
-        "Feedback": feedback.get("summary", ""),
-    }
 
-def evaluate_uploaded_file_for_batch(
-    uploaded_file,
-    question: str,
-    model_answer: str,
-    rubric: str,
-    csv_mode: str,
-) -> list[dict[str, object]]:
-    suffix = Path(uploaded_file.name).suffix.lower()
-
-    if suffix == ".csv" and csv_mode == "Evaluate each row separately":
+def _render_builtin_dataset() -> None:
+    """Evaluate the built-in sample dataset."""
+    with styled_card("📊 Sample Dataset", "15 curated QA pairs across multiple subjects"):
         try:
-            csv_df = pd.read_csv(uploaded_file)
-        except Exception as exc:
-            return [build_batch_error_row(uploaded_file.name, f"Could not read CSV: {exc}")]
+            resp = api.get(f"{BACKEND}/dataset", timeout=10)
+            if resp.status_code == 200:
+                data = resp.json()
+                records = data.get("records", [])
+                st.markdown(f'<span class="status-pill">{len(records)} records available</span>', unsafe_allow_html=True)
 
-        rows = []
-        for row_index, row in csv_df.iterrows():
-            student_answer = " | ".join(f"{col}: {row[col]}" for col in csv_df.columns)
-            rows.append(
-                evaluate_batch_text(
-                    file_name=f"{uploaded_file.name} · row {row_index + 1}",
-                    question=question,
-                    model_answer=model_answer,
-                    student_answer=student_answer,
-                    rubric=rubric,
+                df = pd.DataFrame(records)
+                display_cols = [c for c in ["id", "question", "score"] if c in df.columns]
+                if display_cols:
+                    df_display = df[display_cols].copy()
+                    if "question" in df_display.columns:
+                        df_display["question"] = df_display["question"].str[:60] + "..."
+                    st.dataframe(df_display, use_container_width=True, hide_index=True)
+            else:
+                st.warning("Could not load dataset.")
+                return
+        except Exception:
+            st.error("Cannot connect to backend.")
+            return
+
+        max_records = st.slider("Max records to evaluate", 1, min(15, len(records)), 5)
+        run_clicked = st.button("🚀 Run Batch Evaluation", key="run_builtin", use_container_width=True)
+
+    if run_clicked:
+        _run_batch_evaluation(max_records)
+
+
+def _render_custom_upload() -> None:
+    """Upload and evaluate a custom JSON file."""
+    with styled_card("📤 Upload Custom Dataset", "Upload a JSON file with question/answer pairs"):
+        st.markdown(
+            """
+            <div class="soft-callout">
+                <b>Expected JSON format:</b><br>
+                <code>[{"question": "...", "model_answer": "...", "student_answer": "...", "score": 7.5}, ...]</code>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        uploaded = st.file_uploader("Upload JSON", type=["json"], key="batch_upload")
+        if uploaded:
+            try:
+                records = json.loads(uploaded.read())
+                st.success(f"Loaded {len(records)} records from {uploaded.name}")
+
+                max_records = st.slider("Max records", 1, min(20, len(records)), min(5, len(records)), key="custom_max")
+                run_custom = st.button("🚀 Evaluate Custom Dataset", key="run_custom", use_container_width=True)
+
+                if run_custom:
+                    _run_custom_batch(records[:max_records])
+            except Exception as e:
+                st.error(f"Invalid JSON: {e}")
+
+
+def _run_batch_evaluation(max_records: int) -> None:
+    """Grade the built-in dataset as a background job."""
+    start_job("/api/jobs/dataset", "batch_job", json={"max_records": max_records})
+
+
+def _run_custom_batch(records: list) -> None:
+    """Grade uploaded records as a background job."""
+    start_job("/api/jobs/batch", "batch_job", json={"records": records})
+
+
+def _show_job_results(job: dict) -> None:
+    st.markdown("<hr class='section-divider'>", unsafe_allow_html=True)
+    results = (job.get("result") or {}).get("results", [])
+    elapsed = 0.0
+    if job.get("started_at") and job.get("finished_at"):
+        from datetime import datetime
+
+        elapsed = (datetime.fromisoformat(job["finished_at"]) - datetime.fromisoformat(job["started_at"])).total_seconds()
+    _render_batch_results(results, elapsed)
+
+
+def _render_batch_results(results: list, elapsed: float) -> None:
+    """Render batch evaluation results with analytics."""
+
+    # ── Batch Summary KPIs ───────────────────
+    scores = [r.get("scores", {}).get("final_score", 0) for r in results if "scores" in r]
+    grades = [r.get("scores", {}).get("grade", "F") for r in results if "scores" in r]
+
+    if scores:
+        avg_score = sum(scores) / len(scores)
+        max_score = max(scores)
+        min_score = min(scores)
+
+        c1, c2, c3, c4 = st.columns(4)
+        kpi_card(c1, "📊", "Evaluated", len(results), f"{elapsed:.1f}s total", "purple")
+        kpi_card(c2, "🎯", "Avg Score", f"{avg_score:.1f}", f"Min: {min_score:.1f}", "blue")
+        kpi_card(c3, "🏆", "Best Score", f"{max_score:.1f}", f"Max in batch", "green")
+
+        # Most common grade
+        from collections import Counter
+        grade_counts = Counter(grades)
+        most_common = grade_counts.most_common(1)[0] if grade_counts else ("N/A", 0)
+        kpi_card(c4, "🏅", "Common Grade", most_common[0], f"{most_common[1]} students", "amber")
+
+    # ── Score Distribution Chart ─────────────
+    if scores:
+        with styled_card("📈 Batch Score Distribution", f"Results from {len(results)} evaluations"):
+            import plotly.graph_objects as go
+            fig = go.Figure(data=[
+                go.Histogram(
+                    x=scores,
+                    nbinsx=10,
+                    marker_color="#8B5CF6",
+                    marker_line_color="#7C3AED",
+                    marker_line_width=1,
                 )
+            ])
+            fig.update_layout(
+                height=280,
+                margin=dict(l=30, r=20, t=10, b=30),
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                xaxis=dict(title="Final Score", showgrid=False, range=[0, 10.5]),
+                yaxis=dict(title="Count", showgrid=True, gridcolor="#F1F5F9"),
+                font=dict(family="Inter"),
             )
-        return rows
+            st.plotly_chart(fig, use_container_width=True)
 
-    try:
-        student_answer, _pages = extract_uploaded_text_and_pages(uploaded_file)
-    except Exception as exc:
-        return [build_batch_error_row(uploaded_file.name, str(exc))]
-
-    return [
-        evaluate_batch_text(
-            file_name=uploaded_file.name,
-            question=question,
-            model_answer=model_answer,
-            student_answer=student_answer,
-            rubric=rubric,
+    fallback_count = sum(1 for r in results if r.get("warnings"))
+    if fallback_count:
+        st.warning(
+            f"⚠️ {fallback_count} of {len(results)} answers were graded by the keyword fallback "
+            "because no LLM provider was available. Add an API key in .env for real grading."
         )
-    ]
 
-def run_uploaded_batch(
-    uploaded_files: list,
-    question: str,
-    model_answer: str,
-    rubric: str,
-    csv_mode: str,
-    progress_slot,
-    status_slot,
-) -> list[dict[str, object]]:
-    rows: list[dict[str, object]] = []
-    total = len(uploaded_files)
-    progress = progress_slot.progress(0)
+    # ── Results Table ────────────────────────
+    with styled_card("📋 Results Table", "Detailed scores for each evaluation"):
+        table_data = []
+        for r in results:
+            s = r.get("scores", {})
+            table_data.append({
+                "ID": r.get("id", "-"),
+                "Question": (r.get("question", "")[:50] + "...") if r.get("question") else "",
+                "Final": s.get("final_score", 0),
+                "Grade": s.get("grade", "-"),
+                "LLM": s.get("llm_score", 0),
+                "Similarity": s.get("similarity_score", 0),
+                "Confidence": f"{s.get('confidence_score', 0) * 100:.0f}%",
+                "Method": s.get("evaluation_method", "-"),
+                "GT": r.get("ground_truth_score", "-"),
+                "Review": "🚩" if (r.get("integrity") or {}).get("needs_review") else "",
+                "Error": r.get("error", ""),
+            })
 
-    for index, uploaded_file in enumerate(uploaded_files, start=1):
-        status_slot.markdown(f'<span class="status-pill">Processing {uploaded_file.name}</span>', unsafe_allow_html=True)
-        file_rows = evaluate_uploaded_file_for_batch(
-            uploaded_file=uploaded_file,
-            question=question,
-            model_answer=model_answer,
-            rubric=rubric,
-            csv_mode=csv_mode,
+        df = pd.DataFrame(table_data)
+        st.dataframe(df, use_container_width=True, hide_index=True)
+
+        # CSV download
+        csv = df.to_csv(index=False)
+        st.download_button(
+            "📥 Download CSV",
+            data=csv,
+            file_name="batch_results.csv",
+            mime="text/csv",
         )
-        rows.extend(file_rows)
-        progress.progress(index / total)
 
-    status_slot.success(f"Batch complete. Processed {len(rows)} result rows from {total} files.")
-    return rows
-
-def render_batch_summary(results: list[dict[str, object]], total_files: int) -> None:
-    numeric_scores = [
-        float(row["Score"])
-        for row in results
-        if row.get("Score") is not None and pd.notna(row.get("Score"))
-    ]
-    average = sum(numeric_scores) / len(numeric_scores) if numeric_scores else 0.0
-    highest = max(numeric_scores) if numeric_scores else 0.0
-    lowest = min(numeric_scores) if numeric_scores else 0.0
-
-    cols = st.columns(4)
-    metric_card(cols[0], "Average Score", f"{average:.2f}", "Mean score")
-    metric_card(cols[1], "Highest Score", f"{highest:.2f}", "Top result")
-    metric_card(cols[2], "Lowest Score", f"{lowest:.2f}", "Lowest result")
-    metric_card(cols[3], "Total Files", str(total_files), "Result rows")
-
-st.markdown(
-    """
-    <div class="card">
-        <div class="card-title">📦 Professional Batch Experiment</div>
-        <div class="card-subtitle">Upload multiple answer files, run evaluation with progress tracking, review results, and export CSV.</div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-card_open("📤 Upload Files", "Accepts PDF, PNG, JPG, TXT, and CSV files.")
-uploaded_files = st.file_uploader(
-    "Batch answer files",
-    type=["pdf", "png", "jpg", "jpeg", "txt", "csv"],
-    accept_multiple_files=True,
-    label_visibility="collapsed",
-)
-card_close()
-
-card_open("📋 Uploaded Files List", "Review files before running the batch.")
-if uploaded_files:
-    for uploaded_file in uploaded_files:
-        render_file_row(uploaded_file.name, uploaded_file.size)
-else:
-    st.markdown('<div class="soft-callout">No files uploaded yet.</div>', unsafe_allow_html=True)
-card_close()
-
-card_open("⚙️ Batch Evaluation Inputs", "These references are applied to every uploaded answer file.")
-left, right = st.columns([1, 1], gap="large")
-with left:
-    muted_label("📘 Question")
-    question = st.text_area("Batch question", height=130, label_visibility="collapsed")
-    muted_label("🧠 Model Answer")
-    model_answer = st.text_area("Batch model answer", height=150, label_visibility="collapsed")
-with right:
-    muted_label("📏 Rubric")
-    rubric = st.text_area("Batch rubric", height=150, label_visibility="collapsed")
-    muted_label("🧾 CSV Handling")
-    csv_mode = st.selectbox(
-        "CSV handling",
-        ["Evaluate entire CSV as one answer", "Evaluate each row separately"],
-        label_visibility="collapsed",
-    )
-card_close()
-
-card_open("🚀 Action Button", "Start the multi-file evaluation run.")
-run_batch = st.button("🚀 Run Batch Evaluation", type="primary", use_container_width=True)
-progress_slot = st.empty()
-status_slot = st.empty()
-card_close()
-
-if run_batch:
-    if not uploaded_files:
-        st.error("Upload at least one file.")
-    elif not question.strip() or not model_answer.strip():
-        st.error("Question and model answer are required.")
-    else:
-        results = run_uploaded_batch(
-            uploaded_files=uploaded_files,
-            question=question,
-            model_answer=model_answer,
-            rubric=rubric,
-            csv_mode=csv_mode,
-            progress_slot=progress_slot,
-            status_slot=status_slot,
-        )
-        st.session_state["batch_results"] = results
-        st.session_state["batch_total_files"] = len(uploaded_files)
-
-results = st.session_state.get("batch_results", [])
-total_files = st.session_state.get("batch_total_files", len(uploaded_files or []))
-
-card_open("📊 Results Table", "Clean evaluation table for every processed file.")
-if results:
-    results_df = pd.DataFrame(results)
-    st.dataframe(results_df, use_container_width=True, hide_index=True)
-    st.download_button(
-        "Download Results CSV",
-        data=results_df.to_csv(index=False).encode("utf-8"),
-        file_name="explaingrade_batch_results.csv",
-        mime="text/csv",
-        use_container_width=True,
-    )
-else:
-    st.markdown('<div class="soft-callout">Run batch evaluation to populate results.</div>', unsafe_allow_html=True)
-card_close()
-
-card_open("📈 Summary Statistics", "Aggregate performance across the batch.")
-render_batch_summary(results, total_files)
-card_close()
+    # ── Individual Results (collapsible) ─────
+    with st.expander(f"🔍 Detailed Results ({len(results)} evaluations)"):
+        for i, r in enumerate(results):
+            st.markdown(f"---\n**{r.get('id', i+1)}. {r.get('question', '')[:80]}**")
+            render_evaluation_result(r, compact=True)

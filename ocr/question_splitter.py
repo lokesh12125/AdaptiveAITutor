@@ -8,8 +8,9 @@ from typing import Optional
 from ocr.extractor import OCRPageResult
 
 
+# Line-start labels: "Q1", "Q.2)", "Question 3:", "Question No. 4", "Ans 5", "Answer 6 -".
 QUESTION_MARKER_PATTERN = re.compile(
-    r"(?im)^\s*(?:q(?:uestion)?\.?\s*)(\d{1,3})(?:\s*[).:-]|\s+)"
+    r"(?im)^\s*(?:q(?:uestion)?|ans(?:wer)?)\.?\s*(?:no\.?\s*)?(\d{1,3})(?:\s*[).:-]|\s+|$)"
 )
 
 

@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1920, initial-scale=1">
+  <title>ExplainGrade-AI — Slide 6: Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    /* ═══════════════════════════════════════════
+       RESET & BASE
+       ═══════════════════════════════════════════ */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --primary: #2563EB;
+      --primary-light: #3B82F6;
+      --primary-lighter: #60A5FA;
+      --primary-bg: #EFF6FF;
+      --primary-bg-subtle: #F0F7FF;
+      --accent: #1E40AF;
+      --text: #1E293B;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+      --border-light: #F1F5F9;
+      --white: #FFFFFF;
+      --surface: #FAFBFD;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+      --shadow-md: 0 4px 12px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.04);
+      --shadow-lg: 0 10px 30px rgba(0,0,0,0.08), 0 4px 8px rgba(0,0,0,0.04);
+      --shadow-xl: 0 20px 60px rgba(37,99,235,0.10), 0 8px 16px rgba(0,0,0,0.04);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --radius-lg: 16px;
+    }
+
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--white);
+      color: var(--text);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ═══════════════════════════════════════════
+       SLIDE CONTAINER
+       ═══════════════════════════════════════════ */
+    .slide {
+      width: 1920px;
+      height: 1080px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 10%, rgba(37,99,235,0.03) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 85% 80%, rgba(59,130,246,0.025) 0%, transparent 50%),
+        var(--white);
+    }
+
+    /* ─── Top accent line ─── */
+    .slide::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--primary-lighter), var(--primary));
+    }
+
+    /* ═══════════════════════════════════════════
+       HEADER
+       ═══════════════════════════════════════════ */
+    .slide-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 60px 0;
+      flex-shrink: 0;
+    }
+
+    .slide-header-left {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .slide-number {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: var(--white);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+    }
+
+    .slide-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+
+    .slide-title {
+      font-size: 34px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .slide-title span {
+      color: var(--primary);
+    }
+
+    .slide-subtitle {
+      font-size: 14px;
+      color: var(--text-muted);
+      font-weight: 400;
+      margin-top: 2px;
+    }
+
+    .header-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #DCFCE7, #D1FAE5);
+      color: #166534;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1px solid #BBF7D0;
+    }
+
+    .header-badge .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #22C55E;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(0.85); }
+    }
+
+    /* ═══════════════════════════════════════════
+       MAIN CONTENT – 60/40 LAYOUT
+       ═══════════════════════════════════════════ */
+    .main-content {
+      display: flex;
+      gap: 36px;
+      padding: 24px 60px 0;
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* ─── LEFT: Screenshot Collage (60%) ─── */
+    .left-panel {
+      flex: 0 0 58%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .collage-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .collage-title .icon {
+      width: 22px; height: 22px;
+      border-radius: 6px;
+      background: var(--primary-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+
+    .screenshot-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .screenshot-card {
+      position: relative;
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1.5px solid var(--border);
+      background: var(--white);
+      box-shadow: var(--shadow-md);
+      transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.35s ease;
+      cursor: default;
+    }
+
+    .screenshot-card:hover {
+      transform: translateY(-2px) scale(1.01);
+      box-shadow: var(--shadow-xl);
+      border-color: var(--primary-lighter);
+    }
+
+    .screenshot-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .screenshot-label {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      background: linear-gradient(180deg, transparent 0%, rgba(15,23,42,0.75) 100%);
+      padding: 28px 14px 10px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .screenshot-label .label-icon {
+      width: 24px; height: 24px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.2);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .screenshot-label .label-text {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--white);
+      letter-spacing: 0.02em;
+    }
+
+    /* ─── RIGHT: Feature Cards (40%) ─── */
+    .right-panel {
+      flex: 0 0 38%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .features-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .features-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .feature-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 16px 18px;
+      border-radius: var(--radius);
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: default;
+    }
+
+    .feature-card:hover {
+      border-color: var(--primary-lighter);
+      background: var(--primary-bg-subtle);
+      box-shadow: var(--shadow-md);
+      transform: translateX(4px);
+    }
+
+    .feature-icon {
+      width: 42px; height: 42px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .feature-icon.dashboard { background: linear-gradient(135deg, #EDE9FE, #DDD6FE); }
+    .feature-icon.text     { background: linear-gradient(135deg, #DBEAFE, #BFDBFE); }
+    .feature-icon.pdf      { background: linear-gradient(135deg, #FEE2E2, #FECACA); }
+    .feature-icon.kb       { background: linear-gradient(135deg, #D1FAE5, #A7F3D0); }
+    .feature-icon.batch    { background: linear-gradient(135deg, #FEF3C7, #FDE68A); }
+    .feature-icon.feedback { background: linear-gradient(135deg, #E0E7FF, #C7D2FE); }
+
+    .feature-content { flex: 1; min-width: 0; }
+
+    .feature-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.01em;
+      margin-bottom: 3px;
+    }
+
+    .feature-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      font-weight: 400;
+    }
+
+    /* ═══════════════════════════════════════════
+       BOTTOM CALLOUT
+       ═══════════════════════════════════════════ */
+    .bottom-callout {
+      margin: 12px 60px 0;
+      padding: 18px 28px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, var(--primary-bg) 0%, #EEF2FF 100%);
+      border: 1.5px solid #C7D2FE;
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+      flex-shrink: 0;
+    }
+
+    .callout-icon-wrap {
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(37,99,235,0.25);
+    }
+
+    .callout-icon-wrap svg {
+      width: 22px; height: 22px;
+      fill: none;
+      stroke: var(--white);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .callout-text-wrap { flex: 1; min-width: 0; }
+
+    .callout-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.01em;
+      margin-bottom: 5px;
+    }
+
+    .callout-body {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+      font-weight: 400;
+    }
+
+    .callout-body strong {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* Pipeline flow pills */
+    .pipeline-flow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .pipeline-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--white);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .pipeline-step .step-icon {
+      font-size: 12px;
+    }
+
+    .pipeline-arrow {
+      display: inline-flex;
+      align-items: center;
+      color: var(--primary-lighter);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    /* ═══════════════════════════════════════════
+       FOOTER
+       ═══════════════════════════════════════════ */
+    .slide-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 60px 16px;
+      flex-shrink: 0;
+    }
+
+    .footer-brand {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .footer-brand .orion-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 5px;
+      background: var(--border-light);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    .footer-right {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .footer-tech {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tech-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: var(--border-light);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* ═══════════════════════════════════════════
+       ANIMATIONS
+       ═══════════════════════════════════════════ */
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeInRight {
+      from { opacity: 0; transform: translateX(20px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    .slide-header { animation: fadeIn 0.6s ease both; }
+
+    .screenshot-card:nth-child(1) { animation: fadeInUp 0.5s ease 0.1s both; }
+    .screenshot-card:nth-child(2) { animation: fadeInUp 0.5s ease 0.2s both; }
+    .screenshot-card:nth-child(3) { animation: fadeInUp 0.5s ease 0.3s both; }
+    .screenshot-card:nth-child(4) { animation: fadeInUp 0.5s ease 0.4s both; }
+    .screenshot-card:nth-child(5) { animation: fadeInUp 0.5s ease 0.5s both; }
+    .screenshot-card:nth-child(6) { animation: fadeInUp 0.5s ease 0.6s both; }
+
+    .feature-card:nth-child(1) { animation: fadeInRight 0.5s ease 0.2s both; }
+    .feature-card:nth-child(2) { animation: fadeInRight 0.5s ease 0.3s both; }
+    .feature-card:nth-child(3) { animation: fadeInRight 0.5s ease 0.4s both; }
+    .feature-card:nth-child(4) { animation: fadeInRight 0.5s ease 0.5s both; }
+    .feature-card:nth-child(5) { animation: fadeInRight 0.5s ease 0.6s both; }
+    .feature-card:nth-child(6) { animation: fadeInRight 0.5s ease 0.7s both; }
+
+    .bottom-callout { animation: fadeInUp 0.5s ease 0.8s both; }
+    .slide-footer   { animation: fadeIn 0.5s ease 1s both; }
+  </style>
+</head>
+<body>
+<div class="slide">
+
+  <!-- ════════════ HEADER ════════════ -->
+  <header class="slide-header">
+    <div class="slide-header-left">
+      <div class="slide-number">6</div>
+      <div>
+        <div class="slide-label">Demo</div>
+        <div class="slide-title">See It <span>In Action</span></div>
+        <div class="slide-subtitle">Intelligent Descriptive Answer Evaluation Powered by Generative AI</div>
+      </div>
+    </div>
+    <div class="header-badge">
+      <div class="dot"></div>
+      Fully Functional Product
+    </div>
+  </header>
+
+  <!-- ════════════ MAIN 60/40 LAYOUT ════════════ -->
+  <div class="main-content">
+
+    <!-- ──── LEFT: Screenshot Collage (60%) ──── -->
+    <div class="left-panel">
+      <div class="collage-title">
+        <span class="icon">🖥️</span>
+        Application Modules
+      </div>
+      <div class="screenshot-grid">
+        <!-- 1. Dashboard -->
+        <div class="screenshot-card">
+          <img src="assets/dashboard.png" alt="Dashboard">
+          <div class="screenshot-label">
+            <div class="label-icon">📊</div>
+            <div class="label-text">Dashboard</div>
+          </div>
+        </div>
+        <!-- 2. Evaluate Text -->
+        <div class="screenshot-card">
+          <img src="assets/text_eval.png" alt="Evaluate Text">
+          <div class="screenshot-label">
+            <div class="label-icon">✍️</div>
+            <div class="label-text">Evaluate Text</div>
+          </div>
+        </div>
+        <!-- 3. Evaluate PDF -->
+        <div class="screenshot-card">
+          <img src="assets/file_eval.png" alt="Evaluate PDF">
+          <div class="screenshot-label">
+            <div class="label-icon">📄</div>
+            <div class="label-text">Evaluate PDF</div>
+          </div>
+        </div>
+        <!-- 4. Knowledge Base -->
+        <div class="screenshot-card">
+          <img src="assets/knowledge_base.png" alt="Knowledge Base">
+          <div class="screenshot-label">
+            <div class="label-icon">📚</div>
+            <div class="label-text">Knowledge Base</div>
+          </div>
+        </div>
+        <!-- 5. Batch Evaluation -->
+        <div class="screenshot-card">
+          <img src="assets/batch_eval.png" alt="Batch Evaluation">
+          <div class="screenshot-label">
+            <div class="label-icon">⚡</div>
+            <div class="label-text">Batch Evaluation</div>
+          </div>
+        </div>
+        <!-- 6. Feedback Report -->
+        <div class="screenshot-card">
+          <img src="assets/feedback_report.png" alt="Feedback Report">
+          <div class="screenshot-label">
+            <div class="label-icon">💬</div>
+            <div class="label-text">Feedback Report</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ──── RIGHT: Feature Cards (40%) ──── -->
+    <div class="right-panel">
+      <div class="features-title">Key Product Features</div>
+      <div class="features-list">
+
+        <div class="feature-card">
+          <div class="feature-icon dashboard">📊</div>
+          <div class="feature-content">
+            <div class="feature-name">Dashboard</div>
+            <div class="feature-desc">Real-time evaluation overview with KPI analytics, score distribution, grade trends, and activity monitoring.</div>
+          </div>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon text">✍️</div>
+          <div class="feature-content">
+            <div class="feature-name">Evaluate Text</div>
+            <div class="feature-desc">Instant descriptive answer evaluation using semantic embeddings, FAISS retrieval, and Gemini LLM scoring.</div>
+          </div>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon pdf">📄</div>
+          <div class="feature-content">
+            <div class="feature-name">Evaluate PDF</div>
+            <div class="feature-desc">OCR-powered handwritten answer grading — upload scanned papers and get instant AI evaluation.</div>
+          </div>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon kb">📚</div>
+          <div class="feature-content">
+            <div class="feature-name">Knowledge Base</div>
+            <div class="feature-desc">Teacher-curated reference document management with automatic chunking and vector indexing.</div>
+          </div>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon batch">⚡</div>
+          <div class="feature-content">
+            <div class="feature-name">Batch Evaluation</div>
+            <div class="feature-desc">Evaluate entire classrooms in one click with parallel processing and comprehensive analytics.</div>
+          </div>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon feedback">💬</div>
+          <div class="feature-content">
+            <div class="feature-name">Feedback Report</div>
+            <div class="feature-desc">Explainable rubric-based AI feedback with concept coverage analysis and improvement suggestions.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ════════════ BOTTOM CALLOUT ════════════ -->
+  <div class="bottom-callout">
+    <div class="callout-icon-wrap">
+      <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+    </div>
+    <div class="callout-text-wrap">
+      <div class="callout-title">End-to-End AI Evaluation Workflow</div>
+      <div class="callout-body">
+        Students submit answers through <strong>text or PDF</strong>. The system extracts text using <strong>OCR</strong>,
+        retrieves relevant knowledge using <strong>FAISS-powered Retrieval-Augmented Generation</strong>,
+        evaluates responses with <strong>Gemini</strong>, applies <strong>rubric-based scoring</strong>,
+        and generates <strong>explainable feedback</strong> — all within seconds.
+      </div>
+      <div class="pipeline-flow">
+        <span class="pipeline-step"><span class="step-icon">📝</span> Student Input</span>
+        <span class="pipeline-arrow">→</span>
+        <span class="pipeline-step"><span class="step-icon">🔍</span> OCR Extraction</span>
+        <span class="pipeline-arrow">→</span>
+        <span class="pipeline-step"><span class="step-icon">🧠</span> FAISS + RAG</span>
+        <span class="pipeline-arrow">→</span>
+        <span class="pipeline-step"><span class="step-icon">✨</span> Gemini LLM</span>
+        <span class="pipeline-arrow">→</span>
+        <span class="pipeline-step"><span class="step-icon">📐</span> Rubric Scoring</span>
+        <span class="pipeline-arrow">→</span>
+        <span class="pipeline-step"><span class="step-icon">💡</span> XAI Feedback</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════ FOOTER ════════════ -->
+  <footer class="slide-footer">
+    <div class="footer-brand">
+      ExplainGrade-AI
+      <span class="orion-badge">Orion Template</span>
+    </div>
+    <div class="footer-right">
+      <div class="footer-tech">
+        <span class="tech-pill">Python</span>
+        <span class="tech-pill">Streamlit</span>
+        <span class="tech-pill">FastAPI</span>
+        <span class="tech-pill">Gemini</span>
+        <span class="tech-pill">FAISS</span>
+        <span class="tech-pill">OCR</span>
+      </div>
+      <span>Slide 6 of 12</span>
+    </div>
+  </footer>
+
+</div>
+</body>
+</html>

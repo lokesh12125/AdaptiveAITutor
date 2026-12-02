@@ -1,117 +1,227 @@
+"""
+frontend/pages/4_Teacher_Documents.py
+-------------------------------------
+Teacher reference documents, organised into collections (e.g. one per course).
+Documents in a collection are retrieved as grading context for evaluations
+that select that collection, and are kept on disk across restarts.
+"""
+import sys as _sys
+from pathlib import Path as _Path
+_root = str(_Path(__file__).resolve().parent.parent.parent)
+if _root not in _sys.path:
+    _sys.path.insert(0, _root)
+
+import re
+from html import escape
+
+import requests
 import streamlit as st
-from frontend.utils import (
-    index_teacher_document,
-    get_rag_status_api,
-    reset_rag_index_api,
-    retrieve_rag_context_api
-)
-from frontend.components.ui import card_open, card_close, muted_label, metric_card
 
-import os
+from frontend.api import BACKEND, error_detail, fetch_collections
+from frontend.api import api
+from frontend.components.ui import kpi_card, styled_card
 
-left_hero, right_hero = st.columns([2.5, 1], gap="large")
+_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
-with left_hero:
-    st.markdown("<h1 style='margin-bottom: 0;'>Teacher Documents</h1>", unsafe_allow_html=True)
+
+def render() -> None:
     st.markdown(
         """
-        <p style='color: var(--subtext); font-size: 1.05rem; margin-top: 10px; line-height: 1.6;'>
-            Power the AI with your curriculum. Upload syllabus documents, textbook chapters, or reference guides to create a "Ground Truth" for grading.
-            <br><br>
-            <strong>Why is this required?</strong>
-            <ul style='color: var(--subtext); font-size: 0.95rem; margin-top: 4px;'>
-                <li>Prevents the AI from hallucinating or using generic internet knowledge.</li>
-                <li>Ensures answers are graded strictly against your specific course material.</li>
-                <li>Enables highly accurate, context-aware feedback for students.</li>
-            </ul>
-        </p>
-        """, 
-        unsafe_allow_html=True
+        <div class="hero" style="padding: 24px 32px;">
+            <div class="hero-kicker">Knowledge Base</div>
+            <h1 style="font-size: 1.8rem;">📚 Teacher Documents</h1>
+            <p>Upload reference material into a collection (for example, one per course).
+            When an answer is evaluated with that collection selected, the most relevant passages
+            are given to the grader as extra context.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
-with right_hero:
-    image_path = os.path.join(os.path.dirname(__file__), "..", "assets", "teacher_docs.png")
-    if os.path.exists(image_path):
-        st.image(image_path, use_container_width=True)
+    collection = _collection_picker()
+    rag_status = _get_rag_status(collection)
+    doc_list = _get_documents(collection)
 
-def render_retrieval_results(results: list[dict]) -> None:
-    if not results:
-        st.info("No retrieval results found.")
+    c1, c2, c3 = st.columns(3)
+    kpi_card(c1, "📚", "Documents", len(rag_status.get("documents", [])), f"in '{collection}'", "purple")
+    kpi_card(c2, "🧩", "Total Chunks", rag_status.get("total_chunks", 0), "saved to disk", "blue")
+    kpi_card(c3, "📐", "Dimension", rag_status.get("embedding_dimension", "-"), "embedding size", "green")
+
+    st.markdown("")
+    left_col, right_col = st.columns([3, 2])
+
+    with left_col:
+        with styled_card("📤 Upload Reference Document", f"Indexed into collection '{collection}'"):
+            uploaded_file = st.file_uploader(
+                "Choose a file",
+                type=["pdf", "txt", "md", "png", "jpg", "jpeg"],
+                help="Supported: PDF, TXT, Markdown, PNG, JPG",
+                key="teacher_upload",
+            )
+            chunk_size = st.slider("Chunk Size (characters)", 200, 3000, 900, step=100)
+            overlap = st.slider("Overlap (characters)", 0, 500, 120, step=20)
+
+            if st.button("📤 Upload & Index", disabled=not uploaded_file, use_container_width=True):
+                _upload(uploaded_file, collection, chunk_size, overlap)
+
+    with right_col:
+        with styled_card("🔍 Test Retrieval", "Preview what the grader would receive for a query"):
+            query = st.text_input("Test query", placeholder="e.g., explain photosynthesis")
+            top_k = st.slider("Results to return", 1, 10, 3)
+            if st.button("🔎 Search", key="test_rag", use_container_width=True) and query:
+                _preview_retrieval(query, top_k, collection)
+
+    if doc_list:
+        with styled_card("📋 Indexed Documents", f"{len(doc_list)} document(s) in '{collection}'"):
+            for doc in doc_list:
+                _render_document_row(doc, collection)
+
+    st.markdown("")
+    with st.expander("⚙️ Collection Management"):
+        st.warning(f"Resetting removes every document in '{collection}' from disk. Other collections are not affected.")
+        confirm = st.checkbox(f"I understand, reset '{collection}'", key="confirm_reset")
+        if st.button("🗑️ Reset Collection", type="secondary", disabled=not confirm):
+            try:
+                resp = api.delete(f"{BACKEND}/rag/reset", params={"collection": collection}, timeout=30)
+                if resp.status_code == 200:
+                    st.success(f"Collection '{collection}' reset.")
+                    st.rerun()
+                else:
+                    st.error(f"Error ({resp.status_code}): {error_detail(resp)}")
+            except requests.RequestException as exc:
+                st.error(f"Error: {exc}")
+
+
+def _collection_picker() -> str:
+    data = fetch_collections()
+    names = [c["name"] for c in data.get("collections", [])] or [data.get("default", "default")]
+    new_label = "➕ New collection…"
+
+    col_a, col_b = st.columns([2, 3])
+    with col_a:
+        choice = st.selectbox("Collection", names + [new_label], key="docs_collection")
+    if choice != new_label:
+        return choice
+
+    with col_b:
+        raw = st.text_input("New collection name", placeholder="e.g. biology-101", key="new_collection")
+    name = raw.strip().lower().replace(" ", "-")
+    if not name:
+        st.info("Enter a name for the new collection, then upload a document into it.")
+        st.stop()
+    if not _NAME_RE.match(name):
+        st.error("Use 1-64 lowercase letters, digits, '-' or '_'.")
+        st.stop()
+    return name
+
+
+def _upload(uploaded_file, collection: str, chunk_size: int, overlap: int) -> None:
+    with st.spinner("Processing and indexing document..."):
+        try:
+            files = {"file": (uploaded_file.name, uploaded_file.getvalue(), uploaded_file.type)}
+            resp = api.post(
+                f"{BACKEND}/teacher-documents/upload",
+                files=files,
+                params={"collection": collection, "chunk_size": chunk_size, "overlap": overlap},
+                timeout=300,
+            )
+        except requests.RequestException as exc:
+            st.error(f"Cannot reach the backend: {exc}")
+            return
+
+    if resp.status_code != 200:
+        st.error(f"Error ({resp.status_code}): {error_detail(resp)}")
         return
-    for result in results:
+    result = resp.json()
+    if result.get("duplicate"):
+        st.info("This document is already indexed in this collection; nothing was added.")
+    else:
+        st.success(
+            f"✅ Indexed into '{result.get('collection')}': {result.get('chunks_added', 0)} chunks, "
+            f"{result.get('characters_extracted', 0)} characters extracted"
+        )
+    st.rerun()
+
+
+def _preview_retrieval(query: str, top_k: int, collection: str) -> None:
+    try:
+        resp = api.post(
+            f"{BACKEND}/rag/retrieve",
+            json={"query": query, "top_k": top_k, "collection": collection},
+            timeout=30,
+        )
+    except requests.RequestException as exc:
+        st.error(f"Error: {exc}")
+        return
+    if resp.status_code != 200:
+        st.error(f"Error ({resp.status_code}): {error_detail(resp)}")
+        return
+    results = resp.json().get("results", [])
+    if not results:
+        st.info("No results. Upload documents to this collection first.")
+    for r in results:
         st.markdown(
-            f"""
-            <div class="soft-callout" style="margin-bottom:12px;">
-                <b style="color:#0F172A;">Rank {result.get("rank", "-")} · Score {result.get("score", 0.0):.3f}</b><br>
-                <span style="color:#64748B;">{result.get("source", "reference")}</span><br><br>
-                {result.get("text", "")}
-            </div>
-            """,
+            f"""<div class="soft-callout" style="margin-bottom:8px;">
+                <b>Rank {r.get('rank', '-')}</b> · Score: {r.get('score', 0):.4f} · 📄 {escape(str(r.get('source', '')))}<br>
+                <span style="font-size:0.85rem; color:var(--subtext);">{escape(str(r.get('text', ''))[:200])}...</span>
+            </div>""",
             unsafe_allow_html=True,
         )
 
-def render_rag_status() -> None:
-    try:
-        status = get_rag_status_api()
-    except Exception as exc:
-        st.warning(str(exc))
-        return
 
-    cols = st.columns(3)
-    docs = status.get("documents", [])
-    metric_card(cols[0], "Indexed Chunks", status.get("total_chunks", 0), "Vector entries")
-    metric_card(cols[1], "Documents", len(docs), "Uploaded sources")
-    metric_card(cols[2], "Dimension", 384, "Embedding size")
-    if st.button("Reset RAG Index", use_container_width=True):
-        try:
-            reset_rag_index_api()
-            st.success("RAG index reset.")
-            st.rerun()
-        except Exception as exc:
-            st.error(str(exc))
+def _render_document_row(doc: dict, collection: str) -> None:
+    created = doc.get("created_at", "") or ""
+    if len(created) > 16:
+        created = created[:16].replace("T", " ")
 
-card_open("📚 Teacher Documents", "Upload reference material for retrieval-augmented evaluation.")
-upload_col, retrieve_col = st.columns([1, 1], gap="large")
-
-with upload_col:
-    muted_label("📎 Reference Document")
-    teacher_file = st.file_uploader(
-        "Teacher document",
-        type=["txt", "md", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "bmp", "webp"],
-        key="teacher_doc",
-        label_visibility="collapsed",
-    )
-    chunk_size = st.slider("Chunk size", 300, 2500, 900, step=100)
-    overlap = st.slider("Overlap", 0, 400, 120, step=20)
-    if st.button("Index Document", type="primary", use_container_width=True):
-        if teacher_file is None:
-            st.error("Upload a teacher document first.")
-        else:
-            with st.spinner("Extracting, embedding, and indexing..."):
-                try:
-                    index_result = index_teacher_document(teacher_file, chunk_size, overlap)
-                except Exception as exc:
-                    st.error(str(exc))
-                else:
-                    st.success(f"Indexed {index_result['chunks_added']} chunks.")
-                    st.json(index_result)
-
-with retrieve_col:
-    muted_label("🔎 Retrieval Query")
-    query = st.text_area("Query", height=150, label_visibility="collapsed")
-    top_k = st.slider("Results", 1, 10, 5)
-    if st.button("Retrieve Context", use_container_width=True):
-        if not query.strip():
-            st.error("Enter a query first.")
-        else:
+    info_col, action_col = st.columns([6, 1])
+    with info_col:
+        st.markdown(
+            f"""<div class="file-row">
+                <div>
+                    <div class="file-name">📄 {escape(str(doc.get('filename', 'unknown')))}</div>
+                    <div class="file-meta">
+                        {doc.get('chunk_count', 0)} chunks ·
+                        {doc.get('characters_extracted', 0)} chars ·
+                        {escape(str(doc.get('file_type', '') or ''))} ·
+                        {created}
+                    </div>
+                </div>
+                <span class="status-pill">{escape(str(doc.get('status', 'indexed')))}</span>
+            </div>""",
+            unsafe_allow_html=True,
+        )
+    with action_col:
+        if st.button("🗑️", key=f"del_{doc.get('id')}", help="Remove this document"):
             try:
-                results = retrieve_rag_context_api(query=query, top_k=top_k)
-            except Exception as exc:
-                st.error(str(exc))
-                results = []
-            render_retrieval_results(results)
-card_close()
+                resp = api.delete(
+                    f"{BACKEND}/teacher-documents/{doc.get('id')}",
+                    params={"collection": collection},
+                    timeout=30,
+                )
+                if resp.status_code == 200:
+                    st.rerun()
+                else:
+                    st.error(f"Error ({resp.status_code}): {error_detail(resp)}")
+            except requests.RequestException as exc:
+                st.error(f"Error: {exc}")
 
-card_open("📡 RAG Index Status", "Current in-memory retrieval index.")
-render_rag_status()
-card_close()
+
+def _get_rag_status(collection: str) -> dict:
+    try:
+        r = api.get(f"{BACKEND}/rag/status", params={"collection": collection}, timeout=10)
+        if r.status_code == 200:
+            return r.json()
+    except requests.RequestException:
+        pass
+    return {"total_chunks": 0, "documents": []}
+
+
+def _get_documents(collection: str) -> list:
+    try:
+        r = api.get(f"{BACKEND}/api/documents", params={"collection": collection, "limit": 100}, timeout=10)
+        if r.status_code == 200:
+            return r.json().get("documents", [])
+    except requests.RequestException:
+        pass
+    return []

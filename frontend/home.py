@@ -1,204 +1,279 @@
-import streamlit as st
-from frontend.components.ui import card_open, card_close
-import os
+"""
+frontend/home.py
+----------------
+Enterprise dashboard with KPI cards, charts, recent evaluations, and activity timeline.
+"""
 
-def render_hero() -> None:
-    left, right = st.columns([2.2, 1], gap="large")
-    
-    with left:
-        st.markdown(
-            """
-            <section class="hero" style="margin-bottom: 0; box-shadow: none; background: transparent; border: none; padding: 0 0 16px 0;">
-                <div class="hero-kicker">ExplainGrade-AI Studio</div>
-                <h1 style="font-size: 2.8rem; margin-bottom: 16px;">Intelligent Grading, <br><span style="color: var(--primary);">Automated.</span></h1>
-                <p style="font-size: 1.1rem; line-height: 1.6; margin-bottom: 24px;">
-                    Transform the way you evaluate exams. ExplainGrade-AI seamlessly integrates Optical Character Recognition (OCR), semantic similarity analysis, and dynamic rubrics to process hand-written and typed responses with superhuman precision.
-                </p>
-                <div style="display: flex; gap: 12px; margin-bottom: 16px;">
-                    <span class="tag good">✨ LLM-Powered Feedback</span>
-                    <span class="tag good">📚 RAG Context Retrieval</span>
-                    <span class="tag good">⚡ Batch Processing</span>
-                </div>
-            </section>
+import streamlit as st
+from frontend.components.ui import kpi_card, styled_card, render_activity_timeline
+
+from frontend.api import BACKEND
+from frontend.api import api
+
+
+def render() -> None:
+    """Render the enterprise dashboard."""
+
+    # ── Hero Section ─────────────────────────
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="hero-kicker">Enterprise AI Assessment Platform</div>
+            <h1>ExplainGrade-AI</h1>
+            <p>
+                Industry-grade descriptive answer evaluation powered by LLMs, RAG retrieval,
+                explainable AI, and agentic workflows. Evaluate, analyze, and improve student
+                performance with real-time AI insights.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # ── Load Dashboard Stats ─────────────────
+    stats = _load_dashboard_stats()
+    activities = _load_recent_activity()
+
+    # ── KPI Cards Row ────────────────────────
+    c1, c2, c3, c4, c5, c6 = st.columns(6)
+
+    kpi_card(c1, "📊", "Evaluations",
+             stats.get("total_evaluations", 0),
+             f"{stats.get('today_evaluations', 0)} today", "purple")
+    kpi_card(c2, "🎯", "Avg Score",
+             f"{stats.get('average_score', 0):.1f}",
+             "out of 10", "blue")
+    kpi_card(c3, "📐", "Avg Similarity",
+             f"{stats.get('average_similarity', 0):.1f}",
+             "semantic match", "cyan")
+    kpi_card(c4, "🛡️", "Avg Confidence",
+             f"{stats.get('average_confidence', 0) * 100:.0f}%",
+             "evaluation reliability", "green")
+    kpi_card(c5, "📚", "Documents",
+             stats.get("documents_indexed", 0),
+             f"{stats.get('total_chunks', 0)} chunks", "amber")
+    kpi_card(c6, "⏱️", "Avg Time",
+             f"{stats.get('average_processing_time_ms', 0):.0f}ms",
+             "per evaluation", "rose")
+
+    review_count = stats.get("needs_review_count", 0)
+    if review_count:
+        st.info(
+            f"🔎 {review_count} evaluation(s) are flagged for teacher review "
+            "(possible grader manipulation or keyword-fallback grading)."
+        )
+
+    st.markdown("")
+
+    # ── Charts Section ───────────────────────
+    left_col, right_col = st.columns([3, 2])
+
+    with left_col:
+        with styled_card("📈 Score Distribution", "Distribution of final scores across all evaluations"):
+            score_dist = stats.get("score_distribution", {})
+            if score_dist and any(v > 0 for v in score_dist.values()):
+                import plotly.graph_objects as go
+                colors = ["#EF4444", "#F97316", "#F59E0B", "#3B82F6", "#10B981"]
+                fig = go.Figure(data=[
+                    go.Bar(
+                        x=list(score_dist.keys()),
+                        y=list(score_dist.values()),
+                        marker_color=colors,
+                        marker_line_width=0,
+                        text=list(score_dist.values()),
+                        textposition="outside",
+                        textfont=dict(size=12, weight="bold"),
+                    )
+                ])
+                fig.update_layout(
+                    height=280,
+                    margin=dict(l=20, r=20, t=10, b=30),
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    xaxis=dict(title="Score Range", showgrid=False),
+                    yaxis=dict(title="Count", showgrid=True, gridcolor="#F1F5F9"),
+                    font=dict(family="Inter", size=12),
+                )
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.markdown(
+                    '<div class="soft-callout" style="text-align:center; padding:40px;">📊 Run some evaluations to see score distribution here.</div>',
+                    unsafe_allow_html=True,
+                )
+
+    with right_col:
+        with styled_card("🏅 Grade Distribution", "Letter grades across evaluations"):
+            grade_dist = stats.get("grade_distribution", {})
+            if grade_dist and any(v > 0 for v in grade_dist.values()):
+                import plotly.graph_objects as go
+                grade_colors = {
+                    "A+": "#059669", "A": "#10B981",
+                    "B": "#3B82F6",
+                    "C": "#F59E0B",
+                    "D": "#F97316",
+                    "F": "#EF4444",
+                }
+                labels = list(grade_dist.keys())
+                values = list(grade_dist.values())
+                colors = [grade_colors.get(g, "#8B5CF6") for g in labels]
+                fig = go.Figure(data=[
+                    go.Pie(
+                        labels=labels,
+                        values=values,
+                        marker_colors=colors,
+                        hole=0.45,
+                        textinfo="label+value",
+                        textfont=dict(size=13, weight="bold"),
+                    )
+                ])
+                fig.update_layout(
+                    height=280,
+                    margin=dict(l=10, r=10, t=10, b=10),
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    showlegend=False,
+                    font=dict(family="Inter"),
+                )
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.markdown(
+                    '<div class="soft-callout" style="text-align:center; padding:40px;">🏅 Grade distribution will appear after evaluations.</div>',
+                    unsafe_allow_html=True,
+                )
+
+    # ── Weekly Trend & Activity ──────────────
+    trend_col, activity_col = st.columns([3, 2])
+
+    with trend_col:
+        with styled_card("📅 Weekly Trend", "Evaluations and average scores over the last 7 days"):
+            weekly = stats.get("weekly_trend", [])
+            if weekly and any(d.get("count", 0) > 0 for d in weekly):
+                import plotly.graph_objects as go
+                dates = [d["date"] for d in weekly]
+                counts = [d["count"] for d in weekly]
+                avgs = [d.get("avg_score") for d in weekly]
+                fig = go.Figure()
+                fig.add_trace(go.Bar(
+                    x=dates, y=counts, name="Evaluations",
+                    marker_color="#C4B5FD",
+                    text=counts, textposition="outside",
+                ))
+                fig.add_trace(go.Scatter(
+                    x=dates,
+                    y=[a if a is not None else 0 for a in avgs],
+                    name="Avg Score",
+                    mode="lines+markers",
+                    line=dict(color="#8B5CF6", width=3),
+                    marker=dict(size=8),
+                    yaxis="y2",
+                ))
+                fig.update_layout(
+                    height=260,
+                    margin=dict(l=20, r=20, t=10, b=30),
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    xaxis=dict(showgrid=False),
+                    yaxis=dict(title="Count", showgrid=True, gridcolor="#F1F5F9"),
+                    yaxis2=dict(title="Avg Score", overlaying="y", side="right", range=[0, 10]),
+                    legend=dict(orientation="h", y=1.12),
+                    font=dict(family="Inter", size=11),
+                    barmode="group",
+                )
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.markdown(
+                    '<div class="soft-callout" style="text-align:center; padding:40px;">📅 Weekly trends will appear as you evaluate answers.</div>',
+                    unsafe_allow_html=True,
+                )
+
+    with activity_col:
+        with styled_card("🕐 Recent Activity", "Latest actions across the platform"):
+            render_activity_timeline(activities)
+
+    # ── Top Missed Concepts ──────────────────
+    top_missed = stats.get("top_missed_concepts", [])
+    if top_missed:
+        with styled_card("⚠️ Most Missed Concepts", "Concepts students most frequently fail to address"):
+            for item in top_missed:
+                concept = item.get("concept", "")
+                count = item.get("count", 0)
+                st.markdown(
+                    f"""<div style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; margin-bottom:4px; border-radius:8px; background:#FFFBEB; border:1px solid #FDE68A;">
+                        <span style="font-weight:600; color:#92400E;">{concept.title()}</span>
+                        <span class="tag warn">{count} occurrences</span>
+                    </div>""",
+                    unsafe_allow_html=True,
+                )
+
+    # ── Recent Evaluations Table ─────────────
+    recent_evals = _load_recent_evaluations()
+    if recent_evals:
+        with styled_card("📋 Recent Evaluations", "Latest evaluation results with scores and status"):
+            import pandas as pd
+            df = pd.DataFrame(recent_evals)
+            display_cols = [c for c in ["question", "final_score", "grade", "confidence_score", "evaluation_method", "status", "created_at"] if c in df.columns]
+            if display_cols:
+                df_display = df[display_cols].copy()
+                df_display.columns = [c.replace("_", " ").title() for c in display_cols]
+                st.dataframe(df_display, use_container_width=True, hide_index=True)
+
+    # ── Feature Cards ────────────────────────
+    st.markdown("")
+    feature_cols = st.columns(4)
+    features = [
+        ("✍️", "Text Evaluation", "Evaluate descriptive answers with AI-powered scoring and rubric analysis"),
+        ("📄", "File / OCR", "Upload PDFs or images — OCR extracts text and evaluates automatically"),
+        ("📦", "Batch Processing", "Evaluate multiple answers in parallel with detailed analytics"),
+        ("📚", "Teacher Documents", "Upload reference materials to build a knowledge base for RAG retrieval"),
+    ]
+    for col, (icon, title, desc) in zip(feature_cols, features):
+        col.markdown(
+            f"""
+            <div class="metric-card" style="text-align:center; min-height:140px;">
+                <div style="font-size:2rem; margin-bottom:8px;">{icon}</div>
+                <div style="font-weight:750; color:var(--text); margin-bottom:6px;">{title}</div>
+                <div style="font-size:0.82rem; color:var(--subtext); line-height:1.4;">{desc}</div>
+            </div>
             """,
             unsafe_allow_html=True,
         )
-        
-    with right:
-        image_path = os.path.join(os.path.dirname(__file__), "assets", "hero.png")
-        if os.path.exists(image_path):
-            st.image(image_path, use_container_width=True)
 
-def render_landing_copy() -> None:
-    st.markdown("<hr style='border: 0; height: 1px; background: var(--border); margin: 10px 0 32px 0;'>", unsafe_allow_html=True)
 
-    # Main intro
-    st.markdown(
-        """
-        <div style="text-align: center; margin-bottom: 36px;">
-            <h2 style="color: var(--text); font-size: 2.2rem; margin-bottom: 12px;">🚀 Reimagine How Answers Are Evaluated</h2>
-            <p style="color: var(--subtext); font-size: 1.15rem; line-height: 1.7; max-width: 800px; margin: 0 auto;">
-                ExplainGrade-AI is a powerful AI-driven platform that evaluates descriptive answers with human-like understanding—instantly, accurately, and consistently.<br><br>
-                <strong>Stop spending hours grading. Start getting intelligent insights in seconds.</strong><br><br>
-                <span style="color: var(--primary); font-weight: 800; font-size: 1.2rem; letter-spacing: 0.05em;">UPLOAD. EVALUATE. IMPROVE.</span>
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
+# ─────────────────────────────────────────────
+# Data Loading Helpers
+# ─────────────────────────────────────────────
 
-    # Two column features
-    col1, col2 = st.columns(2, gap="large")
-    
-    with col1:
-        st.markdown("### ✨ Smart Evaluation, Not Just Scoring")
-        st.markdown(
-            """
-            <p style='color: var(--subtext);'>Traditional systems rely on keyword matching. ExplainGrade-AI understands meaning, concepts, and clarity—just like a real evaluator.</p>
-            <ul style='color: var(--subtext); line-height: 1.8;'>
-                <li>🧠 Concept-based grading</li>
-                <li>📊 Detailed feedback</li>
-                <li>🎯 Fair and consistent scoring</li>
-            </ul>
-            """, 
-            unsafe_allow_html=True
-        )
+def _load_dashboard_stats() -> dict:
+    try:
+        r = api.get(f"{BACKEND}/api/analytics/dashboard", timeout=5)
+        if r.status_code == 200:
+            return r.json()
+    except Exception:
+        pass
+    return {
+        "total_evaluations": 0, "average_score": 0, "average_similarity": 0,
+        "average_confidence": 0, "average_processing_time_ms": 0,
+        "today_evaluations": 0, "week_evaluations": 0,
+        "documents_indexed": 0, "total_chunks": 0,
+        "grade_distribution": {}, "score_distribution": {},
+        "top_missed_concepts": [], "weekly_trend": [],
+    }
 
-        st.markdown("<br>", unsafe_allow_html=True)
 
-        st.markdown("### 💥 Built for Real-World Evaluation")
-        st.markdown(
-            """
-            <p style='color: var(--subtext);'>Unlike basic tools, ExplainGrade-AI is designed for real academic use:</p>
-            <ul style='color: var(--subtext); line-height: 1.8;'>
-                <li>✔ Works with handwritten and scanned answer sheets</li>
-                <li>✔ Uses context-aware AI for accurate grading</li>
-                <li>✔ Provides question-wise evaluation for transparency</li>
-                <li>✔ Offers explainable scoring, not black-box results</li>
-            </ul>
-            """, 
-            unsafe_allow_html=True
-        )
+def _load_recent_activity() -> list[dict]:
+    try:
+        r = api.get(f"{BACKEND}/api/activity/recent?limit=8", timeout=5)
+        if r.status_code == 200:
+            return r.json().get("activities", [])
+    except Exception:
+        pass
+    return []
 
-    with col2:
-        st.markdown("### 🚀 Everything You Need in One Place")
-        st.markdown(
-            """
-            <ul style='color: var(--subtext); line-height: 1.8;'>
-                <li>📄 Upload answers as Text, PDF, or Images</li>
-                <li>🤖 Get AI-powered evaluation instantly</li>
-                <li>📚 Use teacher-provided materials for accurate grading</li>
-                <li>📊 Evaluate multiple answer sheets at once (Batch Mode)</li>
-                <li>🧾 Receive clear feedback with missing concepts</li>
-            </ul>
-            """, 
-            unsafe_allow_html=True
-        )
 
-        st.markdown("<br>", unsafe_allow_html=True)
-
-        st.markdown("### 🎯 Who Is It For?")
-        st.markdown(
-            """
-            <ul style='color: var(--subtext); line-height: 1.8;'>
-                <li>🎓 <strong>Teachers</strong> – Save hours of manual grading and ensure fairness</li>
-                <li>🏫 <strong>Institutions</strong> – Standardize evaluation across classrooms</li>
-                <li>👨‍🎓 <strong>Students</strong> – Get instant feedback and improve faster</li>
-            </ul>
-            """, 
-            unsafe_allow_html=True
-        )
-
-    st.markdown("<br><br>", unsafe_allow_html=True)
-
-    # Results and Why it matters
-    col3, col4 = st.columns(2, gap="large")
-    
-    with col3:
-        st.markdown(
-            """
-            <div class="soft-callout" style="height: 100%;">
-                <h4 style="color: var(--text); margin-bottom: 12px;">📊 Results That Matter</h4>
-                <p>From hours of manual correction to seconds of intelligent evaluation:</p>
-                <ul style="margin-bottom: 0;">
-                    <li>⏱ Save 80%+ time in grading</li>
-                    <li>📈 Improve consistency and accuracy</li>
-                    <li>🎯 Identify knowledge gaps instantly</li>
-                </ul>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-    with col4:
-        st.markdown(
-            """
-            <div class="soft-callout" style="height: 100%;">
-                <h4 style="color: var(--text); margin-bottom: 12px;">❤️ Why It Matters</h4>
-                <p style="margin-bottom: 0; line-height: 1.6;">
-                    Every student deserves fair and consistent evaluation.<br><br>
-                    ExplainGrade-AI ensures that answers are judged by understanding—not just words.
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-    st.markdown("<br><br>", unsafe_allow_html=True)
-
-    # CTA
-    st.markdown(
-        """
-        <div style="text-align: center; background: linear-gradient(135deg, #F5F3FF 0%, #EDE9FE 100%); padding: 40px; border-radius: 16px; border: 1px solid var(--primary); box-shadow: 0 8px 32px rgba(139, 92, 246, 0.1);">
-            <h2 style="color: var(--primary-dark); margin-bottom: 16px;">🚀 Start Evaluating Smarter Today</h2>
-            <p style="color: var(--text); font-size: 1.1rem; margin-bottom: 24px;">
-                Experience the future of answer evaluation with AI.<br>
-                Upload your answers and get accurate results in seconds.
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-    
-    st.markdown("<br>", unsafe_allow_html=True)
-    _, btn_col, _ = st.columns([1, 1, 1])
-    with btn_col:
-        if st.button("👉 Try ExplainGrade-AI Now", key="btn_cta", use_container_width=True, type="primary"):
-            st.switch_page("pages/1_Evaluate_Text.py")
-
-def render_about() -> None:
-    st.markdown("<h2 style='text-align: center; margin-top: 40px; margin-bottom: 24px;'>Explore Our Tools</h2>", unsafe_allow_html=True)
-    cols = st.columns(4, gap="medium")
-    
-    with cols[0]:
-        from frontend.components.ui import card_open, card_close
-        card_open("📝 Text Evaluation", "Interactive deep-dive grading.")
-        st.markdown("<p style='color: var(--subtext); font-size: 0.9rem;'>Test and tune your rubrics in real-time. Drop in a single text answer and see exactly how the AI scores the response.</p>", unsafe_allow_html=True)
-        if st.button("Open Text Eval", key="btn_text", use_container_width=True, type="primary"):
-            st.switch_page("pages/1_Evaluate_Text.py")
-        card_close()
-
-    with cols[1]:
-        card_open("📄 File & Image Processing", "Scan straight from paper.")
-        st.markdown("<p style='color: var(--subtext); font-size: 0.9rem;'>Upload an exam sheet or PDF. Our OCR pipeline automatically isolates the text and feeds it into the engine.</p>", unsafe_allow_html=True)
-        if st.button("Open File Eval", key="btn_file", use_container_width=True, type="primary"):
-            st.switch_page("pages/2_Evaluate_File.py")
-        card_close()
-
-    with cols[2]:
-        card_open("📦 Enterprise Batching", "Grade hundreds at once.")
-        st.markdown("<p style='color: var(--subtext); font-size: 0.9rem;'>Scale up your assessment. Upload bulk CSV files or multiple documents and download an aggregated report.</p>", unsafe_allow_html=True)
-        if st.button("Open Batch Eval", key="btn_batch", use_container_width=True, type="primary"):
-            st.switch_page("pages/3_Batch_Experiment.py")
-        card_close()
-
-    with cols[3]:
-        card_open("📚 Teacher Documents", "RAG-powered retrieval.")
-        st.markdown("<p style='color: var(--subtext); font-size: 0.9rem;'>Upload reference materials. The AI will extract context and use it as a ground-truth reference for grading.</p>", unsafe_allow_html=True)
-        if st.button("Open Documents", key="btn_rag", use_container_width=True, type="primary"):
-            st.switch_page("pages/4_Teacher_Documents.py")
-        card_close()
-
-render_hero()
-render_landing_copy()
-render_about()
+def _load_recent_evaluations() -> list[dict]:
+    try:
+        r = api.get(f"{BACKEND}/api/evaluations/history?limit=10", timeout=5)
+        if r.status_code == 200:
+            return r.json().get("evaluations", [])
+    except Exception:
+        pass
+    return []

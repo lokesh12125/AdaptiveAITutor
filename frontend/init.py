@@ -1,58 +1,101 @@
-import os
-import sys
-from pathlib import Path
+"""
+frontend/init.py
+----------------
+Application bootstrap: injects CSS, configures page, renders sidebar.
+"""
+
+from html import escape
+
 import streamlit as st
-
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
 from frontend.components.style import inject_css
 
-def render_sidebar() -> None:
-    with st.sidebar:
-        st.markdown(
-            """
-            <div id="sidebar-header-wrapper" style="padding: 0 0 16px 0;">
-                <div style="font-size: 1.45rem; font-weight: 800; background: linear-gradient(90deg, #8B5CF6 0%, #EC4899 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -0.02em;">ExplainGrade-AI</div>
-                <div style="font-size: 0.85rem; color: #6B7280; margin-top: 4px; font-weight: 500;">Assessment Intelligence</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
 
-        st.markdown("<h4 style='font-size: 1rem; color: #1E1B4B; margin-bottom: 8px;'>⚙️ Settings</h4>", unsafe_allow_html=True)
-        st.text_input(
-            "Gemini API key", 
-            type="password", 
-            placeholder="Optional", 
-        )
-        # Keep API key in st.session_state["api_key"] instead of writing to os.environ
+def bootstrap() -> None:
+    """One-time page config, CSS injection, and sidebar rendering."""
 
-        st.markdown(
-            """
-            <div style="font-size: 0.8rem; color: #6B7280; margin-top: 4px; background: rgba(139, 92, 246, 0.05); padding: 8px 12px; border-radius: 6px; border-left: 3px solid #8B5CF6;">
-                Rule-based fallback runs when no provider key is set.
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    st.set_page_config(
+        page_title="ExplainGrade-AI",
+        page_icon="🎓",
+        layout="wide",
+        initial_sidebar_state="expanded",
+    )
 
-        st.markdown("<hr style='border: 0; height: 1px; background: #E5E7EB; margin: 32px 0;'>", unsafe_allow_html=True)
-
-        st.markdown(
-            """
-            <div style="padding: 18px; border-radius: 12px; border: 1px solid rgba(139, 92, 246, 0.3); background: linear-gradient(135deg, rgba(139, 92, 246, 0.05) 0%, rgba(236, 72, 153, 0.05) 100%); box-shadow: 0 4px 12px rgba(139, 92, 246, 0.05);">
-                <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.95rem; margin-bottom: 8px; color: #4F46E5;">
-                    🟢 System Status
-                </div>
-                <div style="font-size: 0.85rem; color: #4B5563; line-height: 1.5;">
-                    OCR, rubric scoring, RAG retrieval, and batch evaluation are <b>fully operational</b> in this workspace.
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-def init_page() -> None:
     inject_css()
+
+    # Initialize session state
+    if "authenticated" not in st.session_state:
+        st.session_state["authenticated"] = False
+    if "user" not in st.session_state:
+        st.session_state["user"] = None
+
+    _render_sidebar()
+
+
+def _render_sidebar() -> None:
+    """Render the navigation sidebar with logo, links, and system info."""
+
+    with st.sidebar:
+        # Sidebar header
+        st.markdown(
+            """
+            <div id="sidebar-header-wrapper">
+                <div style="
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    padding: 8px 0 16px;
+                    border-bottom: 1px solid #E5E7EB;
+                    margin-bottom: 16px;
+                ">
+                    <div style="
+                        background: linear-gradient(135deg, #8B5CF6, #EC4899);
+                        border-radius: 12px;
+                        width: 40px;
+                        height: 40px;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        color: white;
+                        font-size: 1.2rem;
+                        font-weight: 900;
+                    ">EG</div>
+                    <div>
+                        <div style="font-weight: 800; color: #1E1B4B; font-size: 1rem; line-height: 1.2;">
+                            ExplainGrade-AI
+                        </div>
+                        <div style="font-size: 0.72rem; color: #6B7280; font-weight: 600;">
+                            Enterprise v2.0
+                        </div>
+                    </div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        # User info
+        if st.session_state.get("authenticated"):
+            user = st.session_state.get("user", {})
+            role_icon = {"admin": "🛡️", "teacher": "👩‍🏫", "student": "🎓"}.get(user.get("role", ""), "👤")
+            st.markdown(
+                f"""
+                <div style="padding:8px 10px; background:#F0FDF4; border-radius:8px; border:1px solid #BBF7D0; margin-bottom:12px;">
+                    <span style="font-weight:700; font-size:0.85rem;">{role_icon} {escape(str(user.get('display_name', 'User')))}</span>
+                    <br><span style="font-size:0.72rem; color:#6B7280;">@{escape(str(user.get('username', '')))} · {escape(str(user.get('role', '')).title())}</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        # System info
+        st.markdown(
+            """
+            <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #E5E7EB;">
+                <div style="font-size: 0.72rem; color: #9CA3AF; text-align: center;">
+                    Powered by Gemini · FAISS · RAG<br>
+                    <span style="font-weight:700; color:#8B5CF6;">Enterprise AI Platform</span>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )

@@ -1,0 +1,21 @@
+.git
+venv/
+.venv/
+**/__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+# Runtime data stays out of the image; the bundled sample files go in.
+data/*
+!data/dataset.json
+!data/question_bank.json
+!data/sample_cases.json
+# The React app has its own image (web/Dockerfile).
+web/
+experiments/output/
+presentation/
+tests/
+*.md
+!README.md
+.DS_Store

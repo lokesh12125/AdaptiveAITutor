@@ -1,0 +1,7 @@
+# HTTPS front door for the web container (docker compose --profile https).
+# Caddy obtains and renews a Let's Encrypt certificate for $DOMAIN automatically.
+{$DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	reverse_proxy web:80
+}

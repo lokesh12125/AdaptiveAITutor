@@ -23,16 +23,34 @@ def download_nltk_resources():
         ("taggers/averaged_perceptron_tagger", "averaged_perceptron_tagger"),
     ]
     for path, pkg in resources:
-        try:
-            nltk.data.find(path)
-        except LookupError:
+        # Corpora are often installed as zip archives (e.g. corpora/wordnet.zip),
+        # which nltk can read but find("corpora/wordnet") does not match.
+        candidates = (path, f"{path}.zip")
+        if not any(_resource_exists(candidate) for candidate in candidates):
             nltk.download(pkg, quiet=True)
+
+
+def _resource_exists(path: str) -> bool:
+    try:
+        nltk.data.find(path)
+        return True
+    except LookupError:
+        return False
 
 download_nltk_resources()
 
 # Initialize lemmatizer and stopwords
 _lemmatizer = WordNetLemmatizer()
 _stop_words = set(stopwords.words("english"))
+
+# NLTK loads WordNet lazily on first use, and that loader is not thread-safe:
+# concurrent first calls (e.g. answers graded in parallel) crash with
+# "'WordNetCorpusReader' object has no attribute '_LazyCorpusLoader__args'".
+# Loading it once here, during the (import-locked) module import, avoids that.
+try:
+    _lemmatizer.lemmatize("warmup")
+except LookupError:
+    pass
 
 
 def clean_text(text: str) -> str:

@@ -1,0 +1,115 @@
+# Production stack: PostgreSQL, the API, a background job worker and the React
+# web app (nginx). Optional profiles add HTTPS (Caddy) and the legacy Streamlit UI.
+#
+#   cp .env.example .env      # set POSTGRES_PASSWORD, ADMIN_PASSWORD and an LLM key
+#   docker compose up -d --build
+#   docker compose exec api python scripts/manage.py seed-questions
+#
+# Web app: http://localhost:8080 (API docs at /docs). See docs/DEPLOYMENT.md.
+#   HTTPS on a server with a domain:  DOMAIN=grade.example.edu docker compose --profile https up -d
+#   Legacy Streamlit UI on :8501:     docker compose --profile legacy up -d
+
+x-app: &app
+  build: .
+  image: explaingrade-ai
+  env_file:
+    - path: .env
+      required: false   # needs Docker Compose 2.24+
+  environment: &app-env
+    # POSTGRES_PASSWORD must be set (URL-safe characters, e.g. `openssl rand -hex 24`).
+    DATABASE_URL: postgresql+psycopg://explaingrade:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/explaingrade
+    EMBEDDED_WORKER: "false"     # jobs run in the `worker` service
+    BACKEND_URL: http://api:8000
+  volumes:
+    - appdata:/app/data          # vector store, uploads, secrets (shared by api and worker)
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: explaingrade
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: explaingrade
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U explaingrade -d explaingrade"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    <<: *app
+    environment:
+      <<: *app-env
+      # Trust X-Forwarded-For from the nginx container so per-IP rate limits
+      # see the real client. Safe because the API port is bound to localhost only.
+      FORWARDED_ALLOW_IPS: "*"
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      api:
+        condition: service_healthy   # the API applies database migrations first
+
+  web:
+    build: ./web
+    image: explaingrade-web
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # HTTPS with automatic Let's Encrypt certificates. Needs a domain whose DNS
+  # points at this server, and ports 80/443 open.
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ui:
+    <<: *app
+    profiles: ["legacy"]
+    command: ["streamlit", "run", "frontend/app.py", "--server.port", "8501", "--server.address", "0.0.0.0"]
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  appdata:
+  caddydata:

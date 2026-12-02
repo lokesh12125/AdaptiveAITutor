@@ -5,13 +5,10 @@ Visualization functions for ExplainGrade-AI experimental results.
 Generates: score distributions, similarity vs LLM scatter, comparison charts.
 """
 
-import os
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")   # Non-interactive backend (works in Streamlit too)
 import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
-import seaborn as sns
 from pathlib import Path
 
 # ─────────────────────────────────────────────

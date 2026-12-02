@@ -1,0 +1,14 @@
+[client]
+showSidebarNavigation = false
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+# The custom CSS (frontend/components/style.py) is designed for a light background;
+# without this, Streamlit follows the OS dark mode and renders white text on it.
+base = "light"
+primaryColor = "#8B5CF6"

@@ -1,0 +1,41 @@
+{
+  "question": "What is a deadlock in operating systems? Explain the four necessary conditions and one way to handle deadlocks.",
+  "topic": "Operating Systems",
+  "difficulty": "medium",
+  "max_marks": 10,
+  "reference_answer": "A deadlock is a state in which a set of processes is blocked forever because each process holds at least one resource and waits for a resource held by another process in the set. Four conditions must hold at the same time (Coffman conditions): mutual exclusion (a resource can be used by only one process at a time), hold and wait (a process holds resources while requesting more), no preemption (resources cannot be forcibly taken away), and circular wait (a closed chain of processes, each waiting for the next). Deadlocks can be prevented by breaking one condition (for example imposing a global ordering on resource requests to remove circular wait), avoided with the Banker's algorithm, or detected and recovered from by killing a process or preempting resources.",
+  "key_points": [
+    "Processes blocked forever, each holding a resource and waiting for another",
+    "Mutual exclusion",
+    "Hold and wait",
+    "No preemption",
+    "Circular wait",
+    "A handling strategy: prevention, avoidance (Banker's algorithm) or detection and recovery"
+  ],
+  "answers": [
+    {
+      "name": "strong",
+      "answer": "A deadlock happens when a group of processes are stuck forever because each one holds a resource while waiting for a resource that another process in the group holds. It can only occur when four conditions hold together: mutual exclusion, hold and wait, no preemption and circular wait. For example, P1 holds the printer and waits for the scanner while P2 holds the scanner and waits for the printer. We can prevent it by numbering resources and always requesting them in increasing order, which breaks circular wait, or avoid it with the Banker's algorithm."
+    },
+    {
+      "name": "partial",
+      "answer": "Deadlock is when two processes wait for each other forever and nothing moves. One of the conditions is circular wait."
+    },
+    {
+      "name": "incorrect",
+      "answer": "Deadlock is when the CPU is too slow and the computer hangs, so the operating system has to be restarted to fix the memory."
+    },
+    {
+      "name": "irrelevant",
+      "answer": "Python is a popular programming language used for web development, automation and data science projects."
+    },
+    {
+      "name": "generic",
+      "answer": "Deadlock is a very important concept in operating systems. It is used in many places and every developer should know about it in detail for interviews and real projects."
+    },
+    {
+      "name": "keyword stuffing",
+      "answer": "deadlock processes resource mutual exclusion hold wait preemption circular wait banker algorithm detection recovery prevention avoidance"
+    }
+  ]
+}

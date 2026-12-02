@@ -1,0 +1,28 @@
+[project]
+name = "explaingrade-ai"
+version = "2.1.0"
+description = "LLM-based descriptive answer evaluation with RAG, OCR, exams and teacher review"
+requires-python = ">=3.9"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
+filterwarnings = [
+    # Third-party notices that are not actionable here.
+    "ignore::DeprecationWarning:google.*",
+    "ignore::FutureWarning:google.*",
+    "ignore:urllib3 v2 only supports OpenSSL:Warning",
+]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 120
+extend-exclude = ["venv", ".venv", "presentation", "migrations/versions"]
+
+[tool.ruff.lint]
+# Correctness checks: syntax errors, undefined names, unused imports/variables,
+# redefinitions. Style rules are deliberately not enforced on legacy code.
+select = ["E9", "F63", "F7", "F82", "F401", "F811", "F841"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/conftest.py" = ["F401"]

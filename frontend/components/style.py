@@ -11,6 +11,8 @@ def inject_css() -> None:
     st.markdown(
         f"""
         <style>
+            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
             :root {{
                 --primary: {PRIMARY};
                 --primary-dark: {PRIMARY_DARK};
@@ -18,16 +20,20 @@ def inject_css() -> None:
                 --text: {TEXT};
                 --subtext: {SUBTEXT};
                 --border: {BORDER};
+                --success: #10B981;
+                --warning: #F59E0B;
+                --danger: #EF4444;
+                --info: #3B82F6;
             }}
 
             html, body, [data-testid="stAppViewContainer"] {{
                 background: var(--bg);
                 color: var(--text);
-                font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+                font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             }}
 
             .block-container {{
-                max-width: 1240px;
+                max-width: 1280px;
                 padding: 28px 32px 56px;
             }}
 
@@ -142,6 +148,21 @@ def inject_css() -> None:
                 to {{ opacity: 1; transform: translateY(0); }}
             }}
 
+            @keyframes slideInLeft {{
+                from {{ opacity: 0; transform: translateX(-20px); }}
+                to {{ opacity: 1; transform: translateX(0); }}
+            }}
+
+            @keyframes pulseGlow {{
+                0%, 100% {{ box-shadow: 0 0 8px rgba(139, 92, 246, 0.2); }}
+                50% {{ box-shadow: 0 0 20px rgba(139, 92, 246, 0.4); }}
+            }}
+
+            @keyframes countUp {{
+                from {{ opacity: 0; transform: scale(0.5); }}
+                to {{ opacity: 1; transform: scale(1); }}
+            }}
+
             .card-title {{
                 color: var(--text);
                 font-size: 1.05rem;
@@ -165,6 +186,8 @@ def inject_css() -> None:
                 text-transform: uppercase;
                 margin-bottom: 6px;
             }}
+
+            /* ─── KPI Metric Cards ─────────────────── */
 
             .metric-card {{
                 background: rgba(255, 255, 255, 0.85);
@@ -197,6 +220,7 @@ def inject_css() -> None:
                 font-size: 2rem;
                 font-weight: 850;
                 line-height: 1;
+                animation: countUp 0.5s ease-out;
             }}
 
             .metric-note {{
@@ -204,6 +228,193 @@ def inject_css() -> None:
                 font-size: 0.82rem;
                 margin-top: 8px;
             }}
+
+            /* ─── Colored KPI Variants ─────────────── */
+
+            .kpi-card {{
+                background: rgba(255, 255, 255, 0.9);
+                backdrop-filter: blur(10px);
+                border-radius: 16px;
+                padding: 20px 22px;
+                border-left: 4px solid var(--primary);
+                box-shadow: 0 4px 16px rgba(0,0,0,0.04);
+                transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                animation: fadeIn 0.5s ease-out;
+            }}
+            .kpi-card:hover {{
+                transform: translateY(-3px);
+                box-shadow: 0 8px 24px rgba(139, 92, 246, 0.12);
+            }}
+            .kpi-card .kpi-icon {{
+                font-size: 1.5rem;
+                margin-bottom: 8px;
+            }}
+            .kpi-card .kpi-label {{
+                color: var(--subtext);
+                font-size: 0.72rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+            }}
+            .kpi-card .kpi-value {{
+                color: var(--text);
+                font-size: 1.8rem;
+                font-weight: 850;
+                line-height: 1.1;
+                margin: 4px 0;
+                animation: countUp 0.6s ease-out;
+            }}
+            .kpi-card .kpi-note {{
+                color: var(--subtext);
+                font-size: 0.78rem;
+            }}
+            .kpi-card.purple {{ border-left-color: #8B5CF6; }}
+            .kpi-card.blue {{ border-left-color: #3B82F6; }}
+            .kpi-card.green {{ border-left-color: #10B981; }}
+            .kpi-card.amber {{ border-left-color: #F59E0B; }}
+            .kpi-card.rose {{ border-left-color: #F43F5E; }}
+            .kpi-card.cyan {{ border-left-color: #06B6D4; }}
+
+            /* ─── Pipeline Steps ───────────────────── */
+
+            .pipeline-step {{
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                padding: 14px 18px;
+                border-radius: 12px;
+                margin-bottom: 8px;
+                background: rgba(255,255,255,0.6);
+                border: 1px solid var(--border);
+                transition: all 0.3s ease;
+                animation: slideInLeft 0.4s ease-out;
+            }}
+            .pipeline-step.completed {{
+                border-color: #BBF7D0;
+                background: linear-gradient(135deg, rgba(16,185,129,0.04) 0%, rgba(255,255,255,0.8) 100%);
+            }}
+            .pipeline-step.failed {{
+                border-color: #FECACA;
+                background: linear-gradient(135deg, rgba(239,68,68,0.04) 0%, rgba(255,255,255,0.8) 100%);
+            }}
+            .pipeline-step .step-icon {{
+                font-size: 1.4rem;
+                min-width: 32px;
+                text-align: center;
+            }}
+            .pipeline-step .step-info {{
+                flex: 1;
+            }}
+            .pipeline-step .step-name {{
+                font-weight: 700;
+                font-size: 0.92rem;
+                color: var(--text);
+            }}
+            .pipeline-step .step-desc {{
+                font-size: 0.8rem;
+                color: var(--subtext);
+                margin-top: 2px;
+            }}
+            .pipeline-step .step-time {{
+                font-size: 0.78rem;
+                font-weight: 700;
+                color: var(--primary);
+                white-space: nowrap;
+            }}
+            .pipeline-step .step-badge {{
+                display: inline-flex;
+                align-items: center;
+                font-size: 0.72rem;
+                font-weight: 700;
+                padding: 3px 8px;
+                border-radius: 6px;
+            }}
+            .pipeline-step .step-badge.success {{
+                background: #DCFCE7;
+                color: #166534;
+            }}
+            .pipeline-step .step-badge.error {{
+                background: #FEE2E2;
+                color: #991B1B;
+            }}
+
+            /* ─── Grade Badge ──────────────────────── */
+
+            .grade-badge {{
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 64px;
+                height: 64px;
+                border-radius: 16px;
+                font-size: 1.6rem;
+                font-weight: 900;
+                color: #FFFFFF;
+                box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+                animation: countUp 0.6s ease-out;
+            }}
+            .grade-badge.grade-a {{ background: linear-gradient(135deg, #10B981, #059669); }}
+            .grade-badge.grade-b {{ background: linear-gradient(135deg, #3B82F6, #2563EB); }}
+            .grade-badge.grade-c {{ background: linear-gradient(135deg, #F59E0B, #D97706); }}
+            .grade-badge.grade-d {{ background: linear-gradient(135deg, #F97316, #EA580C); }}
+            .grade-badge.grade-f {{ background: linear-gradient(135deg, #EF4444, #DC2626); }}
+
+            /* ─── Progress Bars ────────────────────── */
+
+            .score-bar-container {{
+                background: #F1F5F9;
+                border-radius: 8px;
+                height: 10px;
+                overflow: hidden;
+                margin: 6px 0;
+            }}
+            .score-bar {{
+                height: 100%;
+                border-radius: 8px;
+                transition: width 1s ease-out;
+                background: linear-gradient(90deg, var(--primary), #EC4899);
+            }}
+            .score-bar.green {{ background: linear-gradient(90deg, #10B981, #34D399); }}
+            .score-bar.blue {{ background: linear-gradient(90deg, #3B82F6, #60A5FA); }}
+            .score-bar.amber {{ background: linear-gradient(90deg, #F59E0B, #FBBF24); }}
+            .score-bar.red {{ background: linear-gradient(90deg, #EF4444, #F87171); }}
+
+            /* ─── Activity Timeline ────────────────── */
+
+            .timeline-item {{
+                display: flex;
+                gap: 12px;
+                padding: 12px 0;
+                border-bottom: 1px solid #F1F5F9;
+                animation: fadeIn 0.4s ease-out;
+            }}
+            .timeline-item:last-child {{ border-bottom: none; }}
+            .timeline-dot {{
+                width: 10px;
+                height: 10px;
+                border-radius: 50%;
+                background: var(--primary);
+                margin-top: 5px;
+                flex-shrink: 0;
+            }}
+            .timeline-dot.upload {{ background: #3B82F6; }}
+            .timeline-dot.batch {{ background: #F59E0B; }}
+            .timeline-dot.rag_reset {{ background: #EF4444; }}
+            .timeline-content {{
+                flex: 1;
+            }}
+            .timeline-summary {{
+                font-size: 0.88rem;
+                color: var(--text);
+                line-height: 1.4;
+            }}
+            .timeline-time {{
+                font-size: 0.75rem;
+                color: var(--subtext);
+                margin-top: 2px;
+            }}
+
+            /* ─── Existing Styles (preserved) ──────── */
 
             .file-row {{
                 display: flex;
@@ -263,6 +474,12 @@ def inject_css() -> None:
                 background: #FFFBEB;
                 border-color: #FDE68A;
                 color: #92400E;
+            }}
+
+            .tag.info {{
+                background: #EFF6FF;
+                border-color: #BFDBFE;
+                color: #1E40AF;
             }}
 
             .soft-callout {{
@@ -326,6 +543,7 @@ def inject_css() -> None:
                 border-radius: 12px;
                 border: 1px solid var(--border);
             }}
+
             /* Make sidebar header appear at the very top using CSS flex order */
             [data-testid="stSidebarContent"] {{
                 display: flex;
@@ -335,6 +553,14 @@ def inject_css() -> None:
                 order: -1;
                 margin-top: -16px;
                 padding-left: 8px;
+            }}
+
+            /* ─── Section Divider ──────────────────── */
+            .section-divider {{
+                border: 0;
+                height: 1px;
+                background: linear-gradient(90deg, transparent, var(--border), transparent);
+                margin: 32px 0;
             }}
         </style>
         """,

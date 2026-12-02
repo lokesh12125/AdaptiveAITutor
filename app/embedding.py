@@ -1,69 +1,64 @@
 """
 app/embedding.py
 ----------------
-Generates dense vector embeddings using sentence-transformers.
-Model: all-MiniLM-L6-v2 (lightweight, fast, accurate).
+Dense vector embeddings with sentence-transformers.
+The model is set by EMBEDDING_MODEL (default: all-MiniLM-L6-v2).
 """
 
+from __future__ import annotations
+
+import logging
+import threading
+
 import numpy as np
-from sentence_transformers import SentenceTransformer
+
 from utils.preprocessing import preprocess_for_embedding
 
-# Load model once at module level (cached after first load)
-_MODEL_NAME = "all-MiniLM-L6-v2"
+logger = logging.getLogger("ExplainGrade.embedding")
+
 _model = None
+_model_name = None
+_model_lock = threading.Lock()
 
 
-def get_model() -> SentenceTransformer:
-    """Lazy-load the SentenceTransformer model (singleton pattern)."""
-    global _model
-    if _model is None:
-        print(f"[Embedding] Loading model: {_MODEL_NAME}")
-        _model = SentenceTransformer(_MODEL_NAME)
+def get_model_name() -> str:
+    from config import get_settings
+
+    return get_settings().embedding_model
+
+
+def get_model():
+    """Lazy-load the SentenceTransformer model named in settings (singleton)."""
+    global _model, _model_name
+    name = get_model_name()
+    with _model_lock:
+        if _model is None or _model_name != name:
+            from sentence_transformers import SentenceTransformer
+
+            logger.info("Loading embedding model: %s", name)
+            _model = SentenceTransformer(name)
+            _model_name = name
     return _model
 
 
+def get_embedding_dimension() -> int:
+    return int(get_model().get_sentence_embedding_dimension())
+
+
 def get_embedding(text: str) -> np.ndarray:
-    """
-    Generate a normalized dense embedding for a single text.
-
-    Args:
-        text: Input string.
-
-    Returns:
-        1-D numpy array of shape (384,).
-    """
+    """Normalised embedding for one text (zero vector for empty input)."""
     if not text or not isinstance(text, str):
-        # Return zero vector on empty input
-        return np.zeros(384, dtype=np.float32)
-
-    processed = preprocess_for_embedding(text)
-    model = get_model()
-    embedding = model.encode(processed, normalize_embeddings=True)
-    return embedding.astype(np.float32)
+        return np.zeros(get_embedding_dimension(), dtype=np.float32)
+    vector = get_model().encode(preprocess_for_embedding(text), normalize_embeddings=True)
+    return vector.astype(np.float32)
 
 
 def get_embeddings_batch(texts: list) -> np.ndarray:
-    """
-    Generate normalized embeddings for a list of texts (batch mode).
-
-    Args:
-        texts: List of input strings.
-
-    Returns:
-        2-D numpy array of shape (N, 384).
-    """
+    """Normalised embeddings for a list of texts, shape (N, dim)."""
     if not texts:
-        return np.array([])
-
+        return np.zeros((0, get_embedding_dimension()), dtype=np.float32)
     processed = [preprocess_for_embedding(t) for t in texts]
-    model = get_model()
-    embeddings = model.encode(processed, normalize_embeddings=True, batch_size=32, show_progress_bar=False)
-    return embeddings.astype(np.float32)
-
-
-if __name__ == "__main__":
-    text = "Photosynthesis converts light energy into chemical energy."
-    emb = get_embedding(text)
-    print(f"Embedding shape: {emb.shape}")
-    print(f"Embedding norm: {np.linalg.norm(emb):.4f}")
+    vectors = get_model().encode(
+        processed, normalize_embeddings=True, batch_size=32, show_progress_bar=False
+    )
+    return vectors.astype(np.float32)
